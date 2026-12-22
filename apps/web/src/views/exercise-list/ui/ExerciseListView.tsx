@@ -63,7 +63,7 @@ export function ExerciseListView() {
           size="lg"
           className="shadow-[0_16px_34px_-14px] shadow-brand-500/70"
         >
-          <Link href={ROUTES.START} onClick={() => setExercise(selected.name)}>
+          <Link href={ROUTES.START} onClick={() => setExercise(selected)}>
             {selected.name}로 시작하기 →
           </Link>
         </Button>
