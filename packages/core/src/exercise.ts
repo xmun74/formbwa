@@ -29,6 +29,8 @@ export interface MotionGuard {
   minFarKneeRatio?: number;
   /** 발목이 이보다 많이 움직이면 제자리 동작이 아니다 (다리 길이 대비) */
   maxFootShift?: number;
+  /** 두 발이 이보다 앞뒤로 벌어지면 다른 운동이다 (다리 길이 대비, 런지 제외) */
+  maxStride?: number;
 }
 
 /**

@@ -1,7 +1,8 @@
 /**
  * 측정값이 줄었다 돌아온 한 회가 정말 그 운동의 동작이었는지 확인 (F1-1).
  * 관절 각도 하나만 보면 한쪽 다리 들기나 춤도 1회로 세어지므로, 운동 설정에 적힌
- * 조건(엉덩이가 내려간다 · 두 무릎이 함께 굽는다 · 발이 제자리에 있다)을 함께 본다.
+ * 조건(엉덩이가 내려간다 · 두 무릎이 함께 굽는다 · 발이 제자리에 있다 · 두 발이
+ * 나란하다)을 함께 본다.
  */
 import type { ExerciseConfig } from "./exercise";
 import { median } from "./posture";
@@ -18,7 +19,12 @@ export function passesMotionGuard(
 ): boolean {
   const { guard } = exercise.rep;
   if (!guard) return true;
-  const { minHipTravel = 0, minFarKneeRatio, maxFootShift = Infinity } = guard;
+  const {
+    minHipTravel = 0,
+    minFarKneeRatio,
+    maxFootShift = Infinity,
+    maxStride = Infinity,
+  } = guard;
   const first = rep[0];
   if (!first) return false;
 
@@ -53,6 +59,9 @@ export function passesMotionGuard(
     footShift(first.legs[far], f.legs[far]),
   );
   if (median(farShift) > maxShift) return false;
+
+  const stride = median(farVisible.map((f) => f.body.stride));
+  if (stride > maxStride * legLength) return false;
 
   if (minFarKneeRatio === undefined) return true;
   const bend = (side: "left" | "right") =>

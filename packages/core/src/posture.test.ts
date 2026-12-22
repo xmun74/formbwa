@@ -111,7 +111,7 @@ describe("자세 → 판정", () => {
       return capture(
         { shin: mix("shin"), thigh: mix("thigh"), trunk: mix("trunk") },
         yaw,
-        { timestampMs: i * 50 },
+        { timestampMs: i * 100 },
       );
     });
     return runPipeline(EXERCISES.squat, frames, {

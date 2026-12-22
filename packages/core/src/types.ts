@@ -57,6 +57,8 @@ export interface Body {
   points: Record<Joint, { x: number; y: number }>;
   /** 카메라를 정면으로 보면 0°, 완전히 옆으로 서면 90° */
   yaw: number;
+  /** 두 발목이 앞뒤로 벌어진 거리 (`points`와 같은 단위) */
+  stride: number;
 }
 
 /** 한 프레임에서 뽑은 판정용 값 */
@@ -76,7 +78,7 @@ export interface RepMetric {
   repIndex: number;
   /** 가장 낮은 자세에서 잰 값. 키는 운동 설정의 `posture` 이름 */
   posture: Record<string, number>;
-  /** 시작 → 최저점 */
+  /** 골반이 내려가는 구간의 가운데(20~80%)를 지나는 데 걸린 시간. 모르면 0 */
   descentMs: number;
   /** 최저점 → 완료 */
   ascentMs: number;
