@@ -9,11 +9,20 @@ function feat(
   kneeAngle: number,
   extra: Partial<PoseFeatures> = {},
 ): PoseFeatures {
+  // 발은 고정, 무릎이 굽은 만큼 엉덩이가 내려간 두 다리
+  const legHeight = 0.5 * Math.sin((kneeAngle * Math.PI) / 360);
+  const leg = {
+    hip: { x: 0.5, y: 0.9 - legHeight },
+    ankle: { x: 0.5, y: 0.9 },
+    kneeAngle,
+    visible: true,
+  };
   return {
     kneeAngle,
     torsoLean: 10,
     kneeOverToe: 0.1,
     side: "left",
+    legs: { left: leg, right: leg },
     ...extra,
   };
 }

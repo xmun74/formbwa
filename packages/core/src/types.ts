@@ -33,6 +33,15 @@ export const LM = {
   RIGHT_ANKLE: 28,
 } as const;
 
+/** 한쪽 다리. 좌표는 화면 비율을 보정한 값 */
+export interface Leg {
+  hip: { x: number; y: number };
+  ankle: { x: number; y: number };
+  kneeAngle: number;
+  /** 엉덩이·무릎·발목이 모두 믿을 만하게 보이는가 */
+  visible: boolean;
+}
+
 /** 한 프레임에서 뽑은 스쿼트 판정용 특징값 */
 export interface PoseFeatures {
   /** 무릎 각도(엉덩이–무릎–발목), 도. 펴짐 ~180, 깊은 스쿼트 ~90 이하 */
@@ -43,6 +52,8 @@ export interface PoseFeatures {
   kneeOverToe: number;
   /** 판정에 쓴 쪽 (가시성 높은 쪽) */
   side: "left" | "right";
+  /** 양쪽 다리 — 정말 스쿼트 동작이었는지 확인하는 데 쓴다 */
+  legs: { left: Leg; right: Leg };
 }
 
 /** 한 회(rep) 동안 누적된 지표 — 판정 입력 */
