@@ -3,7 +3,13 @@
  * 랜드마크는 x·y가 각각 화면 너비·높이로 나뉜 값이라, x에 화면 비율(가로/세로)을 곱해
  * 두 축의 단위를 맞춘 뒤 각도를 잰다. (원근 보정은 캘리브 대비 상대값으로 §5.3)
  */
-import { LM, type Landmark, type PoseFeatures, type PoseFrame } from "./types";
+import {
+  LM,
+  type Landmark,
+  type Leg,
+  type PoseFeatures,
+  type PoseFrame,
+} from "./types";
 
 interface Pt {
   x: number;
@@ -65,6 +71,22 @@ export function isFullBodyInFrame(
   });
 }
 
+function readLeg(
+  lm: Landmark[],
+  [hipIdx, kneeIdx, ankleIdx]: [number, number, number],
+  toScreen: (p: Pt) => Pt,
+  minVisibility: number,
+): Leg {
+  const joints = [lm[hipIdx]!, lm[kneeIdx]!, lm[ankleIdx]!] as const;
+  const [hip, knee, ankle] = joints.map(toScreen) as [Pt, Pt, Pt];
+  return {
+    hip,
+    ankle,
+    kneeAngle: angleABC(hip, knee, ankle),
+    visible: joints.every((p) => p.visibility >= minVisibility),
+  };
+}
+
 /**
  * 프레임 → 특징값. 가시성 높은 쪽(측면 45° 촬영이라 한쪽이 잘 보임)을 고른다.
  * 핵심 관절이 `minVisibility` 미만이면 null (그 프레임은 판정 제외 — TRD-FE §4).
@@ -116,5 +138,19 @@ export function extractFeatures(
     torsoLean: angleFromVertical(h, s),
     kneeOverToe: shinLen > 0 ? Math.abs(k.x - a.x) / shinLen : 0,
     side: useLeft ? "left" : "right",
+    legs: {
+      left: readLeg(
+        lm,
+        [LM.LEFT_HIP, LM.LEFT_KNEE, LM.LEFT_ANKLE],
+        toScreen,
+        minVisibility,
+      ),
+      right: readLeg(
+        lm,
+        [LM.RIGHT_HIP, LM.RIGHT_KNEE, LM.RIGHT_ANKLE],
+        toScreen,
+        minVisibility,
+      ),
+    },
   };
 }

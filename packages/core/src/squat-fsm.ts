@@ -6,6 +6,7 @@
  * "BOTTOM"은 별도 상태가 아니라 DESCENDING 중 무릎 각도의 최저점으로 잡는다
  * (min을 추적하다 reboundDelta만큼 다시 펴지면 최저점을 지난 것 → ASCENDING).
  */
+import { isSquatMotion } from "./squat-motion";
 import type { PoseFeatures, RepMetric } from "./types";
 
 export type SquatState = "standing" | "descending" | "ascending";
@@ -37,6 +38,7 @@ export class SquatFSM {
   private maxKneeOverToe = 0;
   private tStart = 0;
   private tBottom = 0;
+  private frames: PoseFeatures[] = [];
 
   constructor(private readonly cfg: SquatConfig) {}
 
@@ -50,6 +52,7 @@ export class SquatFSM {
 
   /**
    * 한 프레임 특징값 투입. 이 프레임에서 1회가 완료되면 RepMetric을, 아니면 null을 반환.
+   * 무릎이 굽었다 펴졌어도 스쿼트 동작이 아니었으면 세지 않는다.
    */
   update(f: PoseFeatures, timestampMs: number): RepMetric | null {
     const {
@@ -62,6 +65,7 @@ export class SquatFSM {
     if (this.state !== "standing") {
       this.maxLean = Math.max(this.maxLean, f.torsoLean);
       this.maxKneeOverToe = Math.max(this.maxKneeOverToe, f.kneeOverToe);
+      this.frames.push(f);
     }
 
     switch (this.state) {
@@ -73,6 +77,7 @@ export class SquatFSM {
           this.minKnee = f.kneeAngle;
           this.maxLean = f.torsoLean;
           this.maxKneeOverToe = f.kneeOverToe;
+          this.frames = [f];
         }
         break;
 
@@ -87,6 +92,11 @@ export class SquatFSM {
 
       case "ascending":
         if (f.kneeAngle > S - standReturnDelta) {
+          if (!isSquatMotion(this.frames, S)) {
+            this.resetRep();
+            this.state = "standing";
+            return null;
+          }
           this.count += 1;
           const rep: RepMetric = {
             repIndex: this.count,
@@ -110,5 +120,6 @@ export class SquatFSM {
     this.minKnee = Infinity;
     this.maxLean = 0;
     this.maxKneeOverToe = 0;
+    this.frames = [];
   }
 }
