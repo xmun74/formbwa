@@ -16,19 +16,14 @@ const MIN_SAMPLES = 5;
  */
 export function CalibrationStage({ onNext }: { onNext: () => void }) {
   const exercise = useExerciseConfig();
-  const metric = exercise.rep.metric;
   const setBaseline = useWorkoutStore((s) => s.setBaseline);
   const samplesRef = useRef<number[]>([]);
   const doneRef = useRef(false);
   const [progress, setProgress] = useState(0);
 
-  const onFeatures = useCallback(
-    (f: PoseFeatures) => {
-      const value = f.metrics[metric];
-      if (value !== undefined) samplesRef.current.push(value);
-    },
-    [metric],
-  );
+  const onFeatures = useCallback((f: PoseFeatures) => {
+    samplesRef.current.push(f.angle);
+  }, []);
   const { videoRef } = useCameraPose({ exercise, onFeatures });
 
   const finish = useCallback(() => {

@@ -4,13 +4,8 @@
  * 조건(엉덩이가 내려간다 · 두 무릎이 함께 굽는다 · 발이 제자리에 있다)을 함께 본다.
  */
 import type { ExerciseConfig } from "./exercise";
+import { median } from "./posture";
 import type { Leg, PoseFeatures } from "./types";
-
-/** 프레임 몇 개가 튀어도 결과가 바뀌지 않게 중앙값을 쓴다 */
-function median(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)]!;
-}
 
 const footShift = (from: Leg, to: Leg): number =>
   Math.hypot(to.ankle.x - from.ankle.x, to.ankle.y - from.ankle.y);
@@ -21,16 +16,15 @@ export function passesMotionGuard(
   exercise: ExerciseConfig,
   baseline: number,
 ): boolean {
-  const { guard, metric } = exercise.rep;
+  const { guard } = exercise.rep;
   if (!guard) return true;
   const { minHipTravel = 0, minFarKneeRatio, maxFootShift = Infinity } = guard;
   const first = rep[0];
   if (!first) return false;
 
   // 내려가 있던 구간: 최저점까지 줄어든 폭의 절반 아래로 내려간 프레임
-  const value = (f: PoseFeatures) => f.metrics[metric] ?? Infinity;
-  const bottom = Math.min(...rep.map(value));
-  const low = rep.filter((f) => value(f) <= (baseline + bottom) / 2);
+  const bottom = Math.min(...rep.map((f) => f.angle));
+  const low = rep.filter((f) => f.angle <= (baseline + bottom) / 2);
 
   // 회 도중 잘 보이는 쪽이 바뀔 수 있어, 그 구간에서 더 자주 쓰인 쪽으로 고정한다
   const lefts = low.filter((f) => f.side === "left").length;

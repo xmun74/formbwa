@@ -12,14 +12,11 @@ describe.each(Object.entries<ExerciseConfig>(EXERCISES))(
       expect(getExercise(key)).toBe(exercise);
     });
 
-    it("반복과 결함이 선언된 측정값만 쓴다", () => {
-      const used = [
-        exercise.rep.metric,
-        ...exercise.faults.flatMap((f) =>
-          "metric" in f.value ? [f.value.metric] : [],
-        ),
-      ];
-      expect(Object.keys(exercise.metrics)).toEqual(
+    it("결함이 선언된 자세 값만 쓴다", () => {
+      const used = exercise.faults
+        .flatMap((f) => f.anyOf)
+        .flatMap(({ value }) => ("posture" in value ? [value.posture] : []));
+      expect(Object.keys(exercise.posture)).toEqual(
         expect.arrayContaining(used),
       );
     });
@@ -44,24 +41,28 @@ describe("설정만으로 새 운동 판정", () => {
   // 엔진에 스쿼트 전용 가정이 남아 있지 않은지 확인하는 가상의 운동: 선 채로 상체 숙이기
   const hipHinge: ExerciseConfig = {
     id: "hip-hinge",
-    metrics: {
-      hipAngle: { kind: "angle", joints: ["shoulder", "hip", "knee"] },
-    },
     rep: {
-      metric: "hipAngle",
+      joints: ["shoulder", "hip", "knee"],
       startDelta: 20,
       reboundDelta: 8,
       returnDelta: 15,
       defaultBaseline: 175,
+    },
+    posture: {
+      trunkElevation: { kind: "elevation", from: "hip", to: "shoulder" },
     },
     faults: [
       {
         id: "hinge_shallow",
         label: "덜 숙임",
         severity: "minor",
-        value: { stat: "min", metric: "hipAngle" },
-        condition: { above: 120 },
-        confidenceRange: 40,
+        anyOf: [
+          {
+            value: { posture: "trunkElevation" },
+            limit: { above: 30 },
+            confidenceRange: 40,
+          },
+        ],
       },
     ],
   };
@@ -74,15 +75,18 @@ describe("설정만으로 새 운동 판정", () => {
       visibility: 0,
     }));
     const rad = (hipAngle * Math.PI) / 180;
-    // 발목은 보이지 않아도 이 운동의 측정에 쓰이지 않으므로 판정된다
-    landmarks[LM.LEFT_KNEE] = { x: 0.5, y: 0.8, z: 0, visibility: 1 };
-    landmarks[LM.LEFT_HIP] = { x: 0.5, y: 0.5, z: 0, visibility: 1 };
-    landmarks[LM.LEFT_SHOULDER] = {
-      x: 0.5 + 0.3 * Math.sin(rad),
-      y: 0.5 + 0.3 * Math.cos(rad),
-      z: 0,
-      visibility: 1,
+    const put = (joints: number[], x: number, y: number) => {
+      for (const i of joints) landmarks[i] = { x, y, z: 0, visibility: 1 };
     };
+    put([LM.LEFT_HIP, LM.RIGHT_HIP], 0.5, 0.5);
+    put([LM.LEFT_KNEE, LM.RIGHT_KNEE], 0.5, 0.7);
+    put([LM.LEFT_ANKLE, LM.RIGHT_ANKLE], 0.5, 0.9);
+    put([LM.LEFT_FOOT_INDEX, LM.RIGHT_FOOT_INDEX], 0.6, 0.92);
+    put(
+      [LM.LEFT_SHOULDER, LM.RIGHT_SHOULDER],
+      0.5 + 0.3 * Math.sin(rad),
+      0.5 + 0.3 * Math.cos(rad),
+    );
     return { landmarks, timestampMs };
   };
 

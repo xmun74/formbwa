@@ -13,6 +13,8 @@ import type { JudgeEvent, JudgeEventType, PoseFrame } from "./types";
 export interface FixtureExpectation {
   /** 세어야 할 rep 수 (rep_counted 이벤트 수) */
   repCount?: number;
+  /** 모든 회에서 나와야 하는 판정 이벤트 (모든 회를 같은 결함으로 찍은 fixture) */
+  everyRep?: JudgeEventType[];
   /** 반드시 나와야 하는 판정 이벤트 (결함 fixture — 예: 무릎 전방 이탈 → knee_over_toe) */
   mustInclude?: JudgeEventType[];
   /** 절대 나오면 안 되는 판정 이벤트 (정상 fixture — 예: 오탐 없어야) */
@@ -62,7 +64,11 @@ export const checkFixture = (fixture: Fixture): FixtureCheck => {
     const known = new Set(["good_rep", ...exercise.faults.map((f) => f.id)]);
 
     // 이름을 잘못 적으면 mustExclude가 조용히 통과하므로 먼저 잡는다
-    for (const t of [...(exp.mustInclude ?? []), ...(exp.mustExclude ?? [])]) {
+    for (const t of [
+      ...(exp.everyRep ?? []),
+      ...(exp.mustInclude ?? []),
+      ...(exp.mustExclude ?? []),
+    ]) {
       if (!known.has(t)) failures.push(`설정에 없는 이벤트 '${t}'`);
     }
 
@@ -72,11 +78,25 @@ export const checkFixture = (fixture: Fixture): FixtureCheck => {
         failures.push(`rep 수: ${exp.repCount} 기대, 실제 ${reps}`);
       }
     }
+    // 어느 회를 놓쳤는지까지 알려준다 (한 회만 잡고 나머지를 놓쳐도 통과하지 않게)
+    for (const t of exp.everyRep ?? []) {
+      if (!present.has("rep_counted")) failures.push("센 회가 없음");
+      for (const { repIndex } of events.filter(
+        (e) => e.type === "rep_counted",
+      )) {
+        if (!events.some((e) => e.type === t && e.repIndex === repIndex)) {
+          failures.push(`${repIndex}회: '${t}' 기대했으나 없음`);
+        }
+      }
+    }
     for (const t of exp.mustInclude ?? []) {
       if (!present.has(t)) failures.push(`이벤트 '${t}' 기대했으나 없음`);
     }
     for (const t of exp.mustExclude ?? []) {
-      if (present.has(t)) failures.push(`이벤트 '${t}' 없어야 하나 발생`);
+      const reps = events.filter((e) => e.type === t).map((e) => e.repIndex);
+      if (reps.length > 0) {
+        failures.push(`${reps.join(", ")}회: '${t}' 없어야 하나 발생`);
+      }
     }
   }
 

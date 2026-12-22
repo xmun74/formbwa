@@ -3,7 +3,8 @@
   "exerciseId": "squat",
   "note": "불량 스쿼트 2회 (무릎 깊이 부족)",
   "expect": {
-    "mustInclude": ["knee_shallow"]
+    "everyRep": ["knee_shallow"],
+    "mustExclude": ["back_bent", "knee_over_toe"]
   },
   "baseline": 178,
   "sourceFile": "squat-knee_shallow.mov",

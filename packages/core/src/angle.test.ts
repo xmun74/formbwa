@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  angleABC,
-  angleFromVertical,
-  extractFeatures,
-  isFullBodyInFrame,
-} from "./angle";
+import { angleABC, extractFeatures, isFullBodyInFrame } from "./angle";
 import { EXERCISES } from "./exercises";
 import { LM, type Landmark, type PoseFrame } from "./types";
 
@@ -22,17 +17,6 @@ describe("angleABC", () => {
     expect(
       angleABC({ x: -1, y: 0 }, { x: 0, y: 0 }, { x: 1, y: 0 }),
     ).toBeCloseTo(180);
-  });
-});
-
-describe("angleFromVertical", () => {
-  it("수직으로 선 상체는 0도에 가깝다 (이미지 좌표: 위는 y 감소)", () => {
-    // hip 아래, shoulder 위 → 수직
-    expect(angleFromVertical({ x: 0, y: 1 }, { x: 0, y: 0 })).toBeCloseTo(0);
-  });
-
-  it("앞으로 45도 기울면 45도", () => {
-    expect(angleFromVertical({ x: 0, y: 1 }, { x: 1, y: 0 })).toBeCloseTo(45);
   });
 });
 
@@ -71,7 +55,7 @@ describe("extractFeatures", () => {
     const f = extractFeatures(frame, SQUAT);
     expect(f).not.toBeNull();
     expect(f!.side).toBe("left");
-    expect(f!.metrics.kneeAngle).toBeCloseTo(180);
+    expect(f!.angle).toBeCloseTo(180);
   });
 
   it("핵심 관절 가시성이 낮으면 null (판정 제외)", () => {
@@ -111,10 +95,8 @@ describe("extractFeatures — 화면 비율 보정", () => {
     ["세로 9:16", 720, 1280],
   ])("%s 화면에서도 픽셀 좌표로 잰 값과 같다", (_label, width, height) => {
     const f = extractFeatures(capture(width, height), SQUAT)!;
-    const [shoulder, hip, knee, ankle] = Object.values(pose);
-    expect(f.metrics.kneeAngle).toBeCloseTo(angleABC(hip!, knee!, ankle!));
-    expect(f.metrics.torsoLean).toBeCloseTo(angleFromVertical(hip!, shoulder!));
-    expect(f.metrics.kneeOverToe).toBeCloseTo(50 / Math.hypot(50, 100));
+    const [, hip, knee, ankle] = Object.values(pose);
+    expect(f.angle).toBeCloseTo(angleABC(hip!, knee!, ankle!));
   });
 
   it("aspectRatio가 없으면 보정하지 않는다 (기존 fixture 호환)", () => {
@@ -132,10 +114,17 @@ describe("isFullBodyInFrame", () => {
       [LM.LEFT_HIP]: { x: 0.5, y: 0.5 },
       [LM.LEFT_KNEE]: { x: 0.5, y: 0.7 },
       [LM.LEFT_ANKLE]: { x: 0.5, y: 0.9 },
+      [LM.LEFT_FOOT_INDEX]: { x: 0.6, y: 0.95 },
     });
 
   it("어깨~발목이 여백 안쪽에 다 보이면 true", () => {
     expect(isFullBodyInFrame(inFrame())).toBe(true);
+  });
+
+  it("발끝이 화면 밖이면 false (무릎과 발끝을 비교할 수 없다)", () => {
+    const frame = inFrame();
+    frame.landmarks[LM.LEFT_FOOT_INDEX]!.y = 1.02;
+    expect(isFullBodyInFrame(frame)).toBe(false);
   });
 
   it("발목이 화면 밖(가장자리)이면 false", () => {

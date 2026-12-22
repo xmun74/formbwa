@@ -3,7 +3,8 @@
   "exerciseId": "squat",
   "note": "불량 스쿼트 3회 (허리를 너무 많이 굽힘)",
   "expect": {
-    "mustInclude": ["back_bent"]
+    "everyRep": ["back_bent"],
+    "mustExclude": ["knee_over_toe", "knee_shallow"]
   },
   "baseline": 174,
   "sourceFile": "squat-back_bent.mov",

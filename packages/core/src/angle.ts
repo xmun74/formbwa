@@ -3,12 +3,13 @@
  * 랜드마크는 x·y가 각각 화면 너비·높이로 나뉜 값이라, x에 화면 비율(가로/세로)을 곱해
  * 두 축의 단위를 맞춘 뒤 각도를 잰다. (원근 보정은 캘리브 대비 상대값으로 §5.3)
  */
-import { metricJoints, type ExerciseConfig, type MetricDef } from "./exercise";
+import type { ExerciseConfig } from "./exercise";
+import { readBody } from "./posture";
 import {
   LM,
-  type Joint,
   type Landmark,
   type Leg,
+  type LegJoint,
   type PoseFeatures,
   type PoseFrame,
 } from "./types";
@@ -29,18 +30,6 @@ export function angleABC(a: Pt, b: Pt, c: Pt): number {
   return (Math.atan2(Math.abs(cross), dot) * 180) / Math.PI;
 }
 
-/** 벡터 a→b가 수직(위)에서 벌어진 각 (0~180도). 이미지 좌표라 위는 y 감소 방향. */
-export function angleFromVertical(a: Pt, b: Pt): number {
-  const vx = b.x - a.x;
-  const vy = b.y - a.y;
-  // up = (0, -1): dot = -vy, cross = -vx
-  return (Math.atan2(Math.abs(vx), -vy) * 180) / Math.PI;
-}
-
-function dist(a: Pt, b: Pt): number {
-  return Math.hypot(a.x - b.x, a.y - b.y);
-}
-
 function visSum(lms: Landmark[], idxs: number[]): number {
   return idxs.reduce((s, i) => s + (lms[i]?.visibility ?? 0), 0);
 }
@@ -48,6 +37,7 @@ function visSum(lms: Landmark[], idxs: number[]): number {
 /**
  * 전신이 프레임 안에 제대로 들어왔는지 (배치 게이트, F1-5).
  * 가시성 높은 쪽의 어깨~발목이 모두 보이고, 화면 여백(margin) 안쪽에 있으면 true.
+ * 발끝은 무릎 위치의 기준이라 화면 안에 있어야 한다.
  */
 export function isFullBodyInFrame(
   frame: PoseFrame,
@@ -62,7 +52,10 @@ export function isFullBodyInFrame(
     LM.RIGHT_KNEE,
     LM.RIGHT_ANKLE,
   ];
-  const chain = visSum(lm, left) >= visSum(lm, right) ? left : right;
+  const isLeft = visSum(lm, left) >= visSum(lm, right);
+  const chain = isLeft ? left : right;
+  const toe = lm[isLeft ? LM.LEFT_FOOT_INDEX : LM.RIGHT_FOOT_INDEX];
+  if (!toe || toe.x < 0 || toe.x > 1 || toe.y > 1) return false;
 
   return chain.every((i) => {
     const p = lm[i];
@@ -73,7 +66,7 @@ export function isFullBodyInFrame(
   });
 }
 
-const JOINT_INDEX: Record<PoseFeatures["side"], Record<Joint, number>> = {
+const JOINT_INDEX: Record<PoseFeatures["side"], Record<LegJoint, number>> = {
   left: {
     shoulder: LM.LEFT_SHOULDER,
     hip: LM.LEFT_HIP,
@@ -87,23 +80,6 @@ const JOINT_INDEX: Record<PoseFeatures["side"], Record<Joint, number>> = {
     ankle: LM.RIGHT_ANKLE,
   },
 };
-
-function measure(def: MetricDef, at: (joint: Joint) => Pt): number {
-  switch (def.kind) {
-    case "angle": {
-      const [a, b, c] = def.joints;
-      return angleABC(at(a), at(b), at(c));
-    }
-    case "lean":
-      return angleFromVertical(at(def.from), at(def.to));
-    case "horizontalOffset": {
-      const from = at(def.from);
-      const to = at(def.to);
-      const length = dist(from, to);
-      return length > 0 ? Math.abs(to.x - from.x) / length : 0;
-    }
-  }
-}
 
 function readLeg(
   lm: Landmark[],
@@ -123,8 +99,8 @@ function readLeg(
 }
 
 /**
- * 프레임 → 운동 설정에 선언된 측정값. 가시성 높은 쪽(측면 45° 촬영이라 한쪽이 잘 보임)을 고른다.
- * 측정에 쓰는 관절이 하나라도 `minVisibility` 미만이면 null (그 프레임은 판정 제외 — TRD-FE §4).
+ * 프레임 → 판정에 쓰는 값. 횟수를 세는 각도는 가시성 높은 쪽(옆으로 서면 한쪽이 잘 보임)에서 잰다.
+ * 그 관절이 하나라도 `minVisibility` 미만이면 null (그 프레임은 판정 제외 — TRD-FE §4).
  */
 export function extractFeatures(
   frame: PoseFrame,
@@ -132,11 +108,9 @@ export function extractFeatures(
   minVisibility = 0.5,
 ): PoseFeatures | null {
   const lm = frame.landmarks;
-  const joints = [
-    ...new Set(Object.values(exercise.metrics).flatMap(metricJoints)),
-  ];
+  // 상체와 다리가 모두 보여야 자세를 판정할 수 있다
   const indexes = (side: PoseFeatures["side"]) =>
-    joints.map((j) => JOINT_INDEX[side][j]);
+    Object.values(JOINT_INDEX[side]);
 
   const side =
     visSum(lm, indexes("left")) >= visSum(lm, indexes("right"))
@@ -147,19 +121,17 @@ export function extractFeatures(
 
   const aspectRatio = frame.aspectRatio ?? 1;
   const toScreen = (p: Pt): Pt => ({ x: p.x * aspectRatio, y: p.y });
-  const at = (joint: Joint): Pt => toScreen(lm[JOINT_INDEX[side][joint]]!);
+  const [a, b, c] = exercise.rep.joints.map((joint) =>
+    toScreen(lm[JOINT_INDEX[side][joint]]!),
+  ) as [Pt, Pt, Pt];
 
   return {
-    metrics: Object.fromEntries(
-      Object.entries(exercise.metrics).map(([name, def]) => [
-        name,
-        measure(def, at),
-      ]),
-    ),
+    angle: angleABC(a, b, c),
     side,
     legs: {
       left: readLeg(lm, "left", toScreen, minVisibility),
       right: readLeg(lm, "right", toScreen, minVisibility),
     },
+    body: readBody(frame),
   };
 }

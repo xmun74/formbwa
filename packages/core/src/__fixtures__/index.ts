@@ -1,9 +1,25 @@
 import type { Fixture } from "../fixture";
+import type { PoseFrame } from "../types";
 import squatBackBent from "./squat-back_bent.json";
 import squatGood from "./squat-good.json";
 import squatKneeOverToe from "./squat-knee_over_toe.json";
 import squatKneeShallow from "./squat-knee_shallow.json";
 import squatTempoTooFast from "./squat-tempo_too_fast.json";
+
+/**
+ * 초기 촬영본 5종의 원본 화면 비율(가로/세로). 기록이 없어 관절점에서 역산했다:
+ * 허벅지 길이는 앉아도 변하지 않고 어깨·골반 너비는 몸통에 비례한다는 두 조건으로 풀면
+ * 1.45~1.51이 나온다 (빠른 템포 촬영본만 1.66). 새 촬영본에는 비율이 함께 저장된다.
+ */
+export const ESTIMATED_ASPECT_RATIO = 1.5;
+
+const legacy = (json: object): Fixture => {
+  const fixture = json as Fixture;
+  const frames = fixture.frames.map(
+    (f): PoseFrame => ({ ...f, aspectRatio: ESTIMATED_ASPECT_RATIO }),
+  );
+  return { ...fixture, frames };
+};
 
 /**
  * 회귀 하네스가 도는 fixture 목록.
@@ -14,21 +30,21 @@ import squatTempoTooFast from "./squat-tempo_too_fast.json";
  * (sample-squat.json은 형식 예시 파일)
  */
 export const FIXTURES: { file: string; fixture: Fixture }[] = [
-  { file: "squat-good.json", fixture: squatGood as unknown as Fixture },
+  { file: "squat-good.json", fixture: legacy(squatGood) },
   {
     file: "squat-knee_over_toe.json",
-    fixture: squatKneeOverToe as unknown as Fixture,
+    fixture: legacy(squatKneeOverToe),
   },
   {
     file: "squat-knee_shallow.json",
-    fixture: squatKneeShallow as unknown as Fixture,
+    fixture: legacy(squatKneeShallow),
   },
   {
     file: "squat-back_bent.json",
-    fixture: squatBackBent as unknown as Fixture,
+    fixture: legacy(squatBackBent),
   },
   {
     file: "squat-tempo_too_fast.json",
-    fixture: squatTempoTooFast as unknown as Fixture,
+    fixture: legacy(squatTempoTooFast),
   },
 ];

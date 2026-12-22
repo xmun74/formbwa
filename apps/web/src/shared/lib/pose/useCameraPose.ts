@@ -9,6 +9,7 @@ import {
   extractFeatures,
   LM,
   type ExerciseConfig,
+  type Landmark,
   type PoseFeatures,
   type PoseFrame,
 } from "@repo/core";
@@ -18,7 +19,7 @@ import { disposePoseModel, preloadPoseModel } from "./poseModel";
 export type CameraStatus = "loading" | "ready" | "denied" | "error";
 
 interface UseCameraPoseOptions {
-  /** 어떤 측정값을 뽑을지 정하는 운동 설정 */
+  /** 어떤 각도로 횟수를 셀지 정하는 운동 설정 */
   exercise: ExerciseConfig;
   /** 특징값이 나온 프레임마다 호출 (판정 파이프라인에 투입). 렌더 루프라 setState 남발 금지.
    *  원본 프레임도 함께 넘겨 배치 게이트(전신 여부) 등에 쓴다. */
@@ -81,6 +82,15 @@ function drawOverlay(
   }
 }
 
+/** MediaPipe 결과 → 판정 엔진 형식 */
+export const toLandmarks = (points: NormalizedLandmark[]): Landmark[] =>
+  points.map((p) => ({
+    x: p.x,
+    y: p.y,
+    z: p.z,
+    visibility: p.visibility ?? 1,
+  }));
+
 /**
  * 웹캠 스트림 + MediaPipe 추론 루프. rAF로 돌되 추론은 fps로 스로틀,
  * 매 추론마다 오버레이를 그리고 특징값을 `onFeatures`로 넘긴다.
@@ -131,12 +141,9 @@ export function useCameraPose({
       drawOverlay(canvasRef.current, video, lm);
 
       const frame: PoseFrame = {
-        landmarks: lm.map((p) => ({
-          x: p.x,
-          y: p.y,
-          z: p.z,
-          visibility: p.visibility ?? 1,
-        })),
+        landmarks: toLandmarks(lm),
+        worldLandmarks:
+          result.worldLandmarks?.[0] && toLandmarks(result.worldLandmarks[0]),
         timestampMs: now,
         // 카메라가 요청(640×480)과 다른 해상도를 줄 수 있어 실제 값으로 계산
         aspectRatio: video.videoWidth / video.videoHeight,

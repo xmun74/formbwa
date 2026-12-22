@@ -14,16 +14,6 @@ exports[`fixture 회귀 하네스 > 'squat-back_bent.json' > 판정 이벤트 �
   },
   {
     "confidence": 1,
-    "repIndex": 1,
-    "type": "knee_shallow",
-  },
-  {
-    "confidence": 0.5566666666666666,
-    "repIndex": 1,
-    "type": "tempo_too_fast",
-  },
-  {
-    "confidence": 1,
     "repIndex": 2,
     "type": "rep_counted",
   },
@@ -34,28 +24,13 @@ exports[`fixture 회귀 하네스 > 'squat-back_bent.json' > 판정 이벤트 �
   },
   {
     "confidence": 1,
-    "repIndex": 2,
-    "type": "knee_shallow",
-  },
-  {
-    "confidence": 0.5566666666666666,
-    "repIndex": 2,
-    "type": "tempo_too_fast",
-  },
-  {
-    "confidence": 1,
     "repIndex": 3,
     "type": "rep_counted",
   },
   {
-    "confidence": 0.701811960705431,
+    "confidence": 1,
     "repIndex": 3,
     "type": "back_bent",
-  },
-  {
-    "confidence": 0.9855322018789359,
-    "repIndex": 3,
-    "type": "knee_shallow",
   },
 ]
 `;
@@ -143,7 +118,7 @@ exports[`fixture 회귀 하네스 > 'squat-knee_over_toe.json' > 판정 이벤�
     "type": "rep_counted",
   },
   {
-    "confidence": 0.6931969365686736,
+    "confidence": 1,
     "repIndex": 1,
     "type": "knee_over_toe",
   },
@@ -158,14 +133,24 @@ exports[`fixture 회귀 하네스 > 'squat-knee_over_toe.json' > 판정 이벤�
     "type": "knee_over_toe",
   },
   {
+    "confidence": 0.5908718272102306,
+    "repIndex": 2,
+    "type": "knee_shallow",
+  },
+  {
     "confidence": 1,
     "repIndex": 3,
     "type": "rep_counted",
   },
   {
-    "confidence": 0.9276144661944405,
+    "confidence": 1,
     "repIndex": 3,
     "type": "knee_over_toe",
+  },
+  {
+    "confidence": 0.6919646101785402,
+    "repIndex": 3,
+    "type": "knee_shallow",
   },
   {
     "confidence": 1,
@@ -173,7 +158,7 @@ exports[`fixture 회귀 하네스 > 'squat-knee_over_toe.json' > 판정 이벤�
     "type": "rep_counted",
   },
   {
-    "confidence": 0.8743575551529252,
+    "confidence": 1,
     "repIndex": 4,
     "type": "knee_over_toe",
   },
@@ -186,6 +171,11 @@ exports[`fixture 회귀 하네스 > 'squat-knee_over_toe.json' > 판정 이벤�
     "confidence": 1,
     "repIndex": 5,
     "type": "knee_over_toe",
+  },
+  {
+    "confidence": 0.7001884605606338,
+    "repIndex": 5,
+    "type": "knee_shallow",
   },
 ]
 `;
@@ -198,7 +188,7 @@ exports[`fixture 회귀 하네스 > 'squat-knee_shallow.json' > 판정 이벤트
     "type": "rep_counted",
   },
   {
-    "confidence": 1,
+    "confidence": 0.7209859731024302,
     "repIndex": 1,
     "type": "knee_shallow",
   },
@@ -208,7 +198,7 @@ exports[`fixture 회귀 하네스 > 'squat-knee_shallow.json' > 판정 이벤트
     "type": "rep_counted",
   },
   {
-    "confidence": 1,
+    "confidence": 0.9198174268219315,
     "repIndex": 2,
     "type": "knee_shallow",
   },
@@ -223,11 +213,6 @@ exports[`fixture 회귀 하네스 > 'squat-tempo_too_fast.json' > 판정 이벤�
     "type": "rep_counted",
   },
   {
-    "confidence": 0.8904619088550134,
-    "repIndex": 1,
-    "type": "knee_shallow",
-  },
-  {
     "confidence": 1,
     "repIndex": 1,
     "type": "tempo_too_fast",
@@ -238,9 +223,9 @@ exports[`fixture 회귀 하네스 > 'squat-tempo_too_fast.json' > 판정 이벤�
     "type": "rep_counted",
   },
   {
-    "confidence": 0.7976818042534475,
+    "confidence": 1,
     "repIndex": 2,
-    "type": "knee_shallow",
+    "type": "good_rep",
   },
   {
     "confidence": 1,
@@ -248,9 +233,9 @@ exports[`fixture 회귀 하네스 > 'squat-tempo_too_fast.json' > 판정 이벤�
     "type": "rep_counted",
   },
   {
-    "confidence": 0.9632493295574676,
+    "confidence": 1,
     "repIndex": 3,
-    "type": "knee_shallow",
+    "type": "good_rep",
   },
 ]
 `;

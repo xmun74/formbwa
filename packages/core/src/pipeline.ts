@@ -36,7 +36,7 @@ export const estimateBaseline = (
   baselineFromSamples(
     exercise,
     frames
-      .map((f) => extractFeatures(f, exercise)?.metrics[exercise.rep.metric])
+      .map((f) => extractFeatures(f, exercise)?.angle)
       .filter((v): v is number => v !== undefined),
   );
 
@@ -62,9 +62,7 @@ export function runPipeline(
     if (!features) continue;
     const rep = counter.update(features, frame.timestampMs);
     if (rep) {
-      events.push(
-        ...judgeRep(rep, exercise, { baseline, graceReps: opts.graceReps }),
-      );
+      events.push(...judgeRep(rep, exercise, { graceReps: opts.graceReps }));
     }
   }
   return events;
