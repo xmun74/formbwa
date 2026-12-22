@@ -82,6 +82,46 @@ describe("extractFeatures", () => {
   });
 });
 
+describe("extractFeatures — 화면 비율 보정", () => {
+  // 같은 자세를 픽셀 좌표로 두고, 해상도별로 MediaPipe처럼 0~1로 정규화한다
+  const pose = {
+    [LM.LEFT_SHOULDER]: { x: 260, y: 160 },
+    [LM.LEFT_HIP]: { x: 200, y: 260 },
+    [LM.LEFT_KNEE]: { x: 290, y: 300 },
+    [LM.LEFT_ANKLE]: { x: 240, y: 400 },
+  };
+  const capture = (width: number, height: number): PoseFrame => ({
+    ...makeFrame(
+      Object.fromEntries(
+        Object.entries(pose).map(([i, p]) => [
+          i,
+          { x: p.x / width, y: p.y / height },
+        ]),
+      ),
+    ),
+    aspectRatio: width / height,
+  });
+
+  it.each([
+    ["4:3", 640, 480],
+    ["16:9", 1280, 720],
+    ["세로 9:16", 720, 1280],
+  ])("%s 화면에서도 픽셀 좌표로 잰 값과 같다", (_label, width, height) => {
+    const f = extractFeatures(capture(width, height))!;
+    const [shoulder, hip, knee, ankle] = Object.values(pose);
+    expect(f.kneeAngle).toBeCloseTo(angleABC(hip!, knee!, ankle!));
+    expect(f.torsoLean).toBeCloseTo(angleFromVertical(hip!, shoulder!));
+    expect(f.kneeOverToe).toBeCloseTo(50 / Math.hypot(50, 100));
+  });
+
+  it("aspectRatio가 없으면 보정하지 않는다 (기존 fixture 호환)", () => {
+    const frame = capture(640, 480);
+    expect(extractFeatures({ ...frame, aspectRatio: undefined })).toEqual(
+      extractFeatures({ ...frame, aspectRatio: 1 }),
+    );
+  });
+});
+
 describe("isFullBodyInFrame", () => {
   const inFrame = () =>
     makeFrame({

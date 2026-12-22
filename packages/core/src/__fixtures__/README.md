@@ -15,7 +15,7 @@
     "mustExclude": ["back_bent"]       // 절대 나오면 안 될 이벤트(정상 fixture)
   },
   "frames": [
-    { "landmarks": [ { "x": 0.5, "y": 0.6, "z": 0, "visibility": 1 }, ... 33개 ], "timestampMs": 0 },
+    { "landmarks": [ { "x": 0.5, "y": 0.6, "z": 0, "visibility": 1 }, ... 33개 ], "timestampMs": 0, "aspectRatio": 1.7778 },
     ...
   ]
 }
@@ -23,6 +23,9 @@
 
 - `landmarks`는 MediaPipe Pose 33개 순서. 정규화 좌표(0~1), y는 아래로 증가.
 - `timestampMs`는 프레임 시각(단조 증가).
+- `aspectRatio`는 원본 영상의 가로/세로 비율. x·y가 각각 0~1이라 이 값이 있어야 실제 각도가 나온다.
+  `/dev/extract`가 자동으로 넣는다. 2026-08에 뽑은 촬영본 5종에는 이 값이 없어 보정 없이(1) 판정하며,
+  대신 4:3·16:9 중 무엇이었어도 `expect`를 만족하는지 테스트로 확인한다.
 - **`expect`(선택)** — 촬영자가 아는 의도를 선언한다. 스냅샷은 "변했나(회귀)"만 잡지만
   `expect`는 "옳은가(의도)"까지 잡는다. 예: 정상 fixture엔 `mustExclude`로 오탐 방지,
   무릎 안쪽 fixture엔 `mustInclude: ["knee_over_toe"]`. 검증 로직은 `checkFixture()`(core).

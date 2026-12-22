@@ -48,7 +48,7 @@ exports[`fixture 회귀 하네스 > 'squat-back_bent.json' > 판정 이벤트 �
     "type": "rep_counted",
   },
   {
-    "confidence": 0.9684786273720976,
+    "confidence": 0.701811960705431,
     "repIndex": 3,
     "type": "back_bent",
   },
@@ -143,7 +143,7 @@ exports[`fixture 회귀 하네스 > 'squat-knee_over_toe.json' > 판정 이벤�
     "type": "rep_counted",
   },
   {
-    "confidence": 1,
+    "confidence": 0.6931969365686736,
     "repIndex": 1,
     "type": "knee_over_toe",
   },
@@ -163,7 +163,7 @@ exports[`fixture 회귀 하네스 > 'squat-knee_over_toe.json' > 판정 이벤�
     "type": "rep_counted",
   },
   {
-    "confidence": 1,
+    "confidence": 0.9276144661944405,
     "repIndex": 3,
     "type": "knee_over_toe",
   },
@@ -173,7 +173,7 @@ exports[`fixture 회귀 하네스 > 'squat-knee_over_toe.json' > 판정 이벤�
     "type": "rep_counted",
   },
   {
-    "confidence": 1,
+    "confidence": 0.8743575551529252,
     "repIndex": 4,
     "type": "knee_over_toe",
   },

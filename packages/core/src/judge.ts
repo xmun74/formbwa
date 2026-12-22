@@ -18,12 +18,18 @@ export interface JudgeConfig {
   graceReps: number;
 }
 
-/** 캘리브 기립각 기준 기본 판정 설정 (튜닝 대상 — §5.3) */
+/**
+ * 캘리브 기립각 기준 기본 판정 설정 (튜닝 대상 — §5.3).
+ * 화면 비율을 보정한 각도 기준이다. 상체·무릎 한계는 보정 전 값(45°, 0.5)을 그대로 쓰면
+ * 가로 화면에서 더 엄격해지므로 다시 잡았다.
+ * - 상체 53°: 보정 전 45°가 640×480에서 실제로 뜻하던 각도 (atan(4/3))
+ * - 무릎 0.75: 촬영본의 정상(최대 0.71)과 결함(최소 0.80) 사이. 원본 비율 1~16:9 어디서나 갈린다
+ */
 export function defaultJudgeConfig(standingKneeAngle: number): JudgeConfig {
   return {
     depthTargetAngle: standingKneeAngle - 65, // 이만큼은 굽어야 "충분한 깊이"
-    torsoLeanLimit: 45,
-    kneeOverToeLimit: 0.5,
+    torsoLeanLimit: 53,
+    kneeOverToeLimit: 0.75,
     fastDescentMs: 350,
     graceReps: 2,
   };
@@ -74,8 +80,9 @@ export function judgeRep(rep: RepMetric, cfg: JudgeConfig): JudgeEvent[] {
   if (rep.maxKneeOverToe > cfg.kneeOverToeLimit) {
     faults.push({
       type: "knee_over_toe",
+      // 값의 상한이 1이라, 한계(0.75)와 상한 사이에서 confidence가 빠르게 오르게 한다
       confidence: clamp01(
-        0.5 + (rep.maxKneeOverToe - cfg.kneeOverToeLimit) / 0.5,
+        0.5 + (rep.maxKneeOverToe - cfg.kneeOverToeLimit) / 0.25,
       ),
       repIndex: rep.repIndex,
     });

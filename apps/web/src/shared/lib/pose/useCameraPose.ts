@@ -129,6 +129,8 @@ export function useCameraPose({ onFeatures, fps = 20 }: UseCameraPoseOptions) {
           visibility: p.visibility ?? 1,
         })),
         timestampMs: now,
+        // 카메라가 요청(640×480)과 다른 해상도를 줄 수 있어 실제 값으로 계산
+        aspectRatio: video.videoWidth / video.videoHeight,
       };
       const features = extractFeatures(frame);
       if (features) onFeaturesRef.current?.(features, now, frame);

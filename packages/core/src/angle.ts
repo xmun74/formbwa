@@ -1,6 +1,7 @@
 /**
  * 3관절 각도 계산(atan2)과 프레임 → 특징값 추출 (TRD-FE §5.1).
- * 각도는 스케일 무관이라 정규화 없이 x,y로 계산. (원근 보정은 캘리브 대비 상대값으로 §5.3)
+ * 랜드마크는 x·y가 각각 화면 너비·높이로 나뉜 값이라, x에 화면 비율(가로/세로)을 곱해
+ * 두 축의 단위를 맞춘 뒤 각도를 잰다. (원근 보정은 캘리브 대비 상대값으로 §5.3)
  */
 import { LM, type Landmark, type PoseFeatures, type PoseFrame } from "./types";
 
@@ -102,12 +103,18 @@ export function extractFeatures(
     return null;
   }
 
-  const shinLen = dist(knee, ankle);
+  const aspectRatio = frame.aspectRatio ?? 1;
+  const toScreen = (p: Pt): Pt => ({ x: p.x * aspectRatio, y: p.y });
+  const s = toScreen(shoulder);
+  const h = toScreen(hip);
+  const k = toScreen(knee);
+  const a = toScreen(ankle);
+  const shinLen = dist(k, a);
 
   return {
-    kneeAngle: angleABC(hip, knee, ankle),
-    torsoLean: angleFromVertical(hip, shoulder),
-    kneeOverToe: shinLen > 0 ? Math.abs(knee.x - ankle.x) / shinLen : 0,
+    kneeAngle: angleABC(h, k, a),
+    torsoLean: angleFromVertical(h, s),
+    kneeOverToe: shinLen > 0 ? Math.abs(k.x - a.x) / shinLen : 0,
     side: useLeft ? "left" : "right",
   };
 }
