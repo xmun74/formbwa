@@ -1,17 +1,20 @@
 import type { ExerciseConfig } from "../exercise";
 
 /**
- * 스쿼트 판정 설정 (튜닝 대상 — TRD-FE §5.3). 화면 비율을 보정한 값 기준이다.
+ * 스쿼트 판정 설정 (TRD-FE §5.3).
+ *
+ * 기준의 근거
+ * - Myer 외 2014, Back Squat Assessment (PMC4262933): 상체는 정강이와 나란히, 허벅지는
+ *   바닥과 평행까지, 무릎이 발 앞으로 지나치게 나가지 않게, 내려갈 때는 일정한 속도로.
+ * - 무릎 이동 문헌 검토 2023 (PMC10143703): 건강한 사람은 무릎이 발끝을 6~10cm쯤 넘는 것이
+ *   흔하고 해롭다는 근거가 없다. 그래서 "넘었는가"가 아니라 "많이 넘었는가"를 본다.
+ *
+ * 뒤에 적은 촬영본 값은 가장 낮은 자세에서 잰 것이다 (`__fixtures__`).
  */
 export const SQUAT = {
   id: "squat",
-  metrics: {
-    kneeAngle: { kind: "angle", joints: ["hip", "knee", "ankle"] },
-    torsoLean: { kind: "lean", from: "hip", to: "shoulder" },
-    kneeOverToe: { kind: "horizontalOffset", from: "ankle", to: "knee" },
-  },
   rep: {
-    metric: "kneeAngle",
+    joints: ["hip", "knee", "ankle"],
     startDelta: 20,
     reboundDelta: 8,
     returnDelta: 15,
@@ -22,43 +25,73 @@ export const SQUAT = {
       maxFootShift: 0.25, // 촬영본 최대 0.15
     },
   },
+  posture: {
+    trunkVsShin: {
+      kind: "leanDifference",
+      segment: ["hip", "shoulder"],
+      reference: ["ankle", "knee"],
+    },
+    thighElevation: { kind: "elevation", from: "knee", to: "hip" },
+    kneePastToe: { kind: "forwardOf", joint: "knee", reference: "toe" },
+  },
   faults: [
     {
       id: "back_bent",
-      label: "허리 굽음",
+      label: "상체를 너무 숙임",
       severity: "major",
-      value: { stat: "max", metric: "torsoLean" },
-      // 비율 보정 전의 45°가 640×480에서 실제로 뜻하던 각도 (atan(4/3))
-      condition: { above: 53 },
-      confidenceRange: 30,
+      // 정상 최대 0, 상체를 숙인 촬영본 최소 58
+      anyOf: [
+        {
+          value: { posture: "trunkVsShin" },
+          limit: { above: 25 },
+          confidenceRange: 30,
+        },
+      ],
     },
     {
       id: "knee_over_toe",
-      label: "무릎 전방 이탈",
+      label: "무릎이 너무 앞으로 나감",
       severity: "major",
-      value: { stat: "max", metric: "kneeOverToe" },
-      // 촬영본의 정상(최대 0.71)과 결함(최소 0.80) 사이. 원본 비율 1~16:9 어디서나 갈린다
-      condition: { above: 0.75 },
-      // 값의 상한이 1이라 confidence가 빠르게 오르게 한다
-      confidenceRange: 0.25,
+      anyOf: [
+        // 정상 최대 0.16, 무릎이 나간 촬영본 최소 0.50. 0.2는 다리 길이 80cm에서 약 16cm
+        {
+          value: { posture: "kneePastToe" },
+          limit: { above: 0.2 },
+          confidenceRange: 0.15,
+        },
+        // 엉덩이를 빼지 않고 무릎만 내민 자세. 정상 최소 -8, 촬영본 최대 -46
+        {
+          value: { posture: "trunkVsShin" },
+          limit: { below: -30 },
+          confidenceRange: 30,
+        },
+      ],
     },
     {
       id: "knee_shallow",
       label: "깊이 부족",
       severity: "minor",
-      value: { stat: "min", metric: "kneeAngle" },
-      // 서 있을 때보다 65°는 굽어야 충분한 깊이
-      condition: { above: { fromBaseline: -65 } },
-      confidenceRange: 40,
+      // 평행이 0. 관절점이 실제보다 높게 잡히는 것과 입문자를 감안. 정상 최대 13, 얕은 촬영본 최소 42
+      anyOf: [
+        {
+          value: { posture: "thighElevation" },
+          limit: { above: 35 },
+          confidenceRange: 30,
+        },
+      ],
     },
     {
       id: "tempo_too_fast",
       label: "너무 빠름",
       severity: "minor",
-      value: { stat: "descentMs" },
       // 반동으로 떨어지는 하강 (부상 위험)
-      condition: { below: 350 },
-      confidenceRange: 300,
+      anyOf: [
+        {
+          value: { time: "descentMs" },
+          limit: { below: 350 },
+          confidenceRange: 300,
+        },
+      ],
     },
   ],
 } as const satisfies ExerciseConfig;

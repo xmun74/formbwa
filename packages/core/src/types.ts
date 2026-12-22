@@ -19,6 +19,8 @@ export interface PoseFrame {
    * 이 값이 없으면 화면 비율에 따라 각도가 달라진다. 없으면 1(보정 없음)로 본다.
    */
   aspectRatio?: number;
+  /** MediaPipe의 3D 좌표(미터). 몸이 카메라에서 얼마나 돌아섰는지 재는 데 쓴다 */
+  worldLandmarks?: Landmark[];
 }
 
 /** MediaPipe Pose(BlazePose 33) 랜드마크 인덱스 — 판정에 쓰는 것만 */
@@ -31,10 +33,15 @@ export const LM = {
   RIGHT_KNEE: 26,
   LEFT_ANKLE: 27,
   RIGHT_ANKLE: 28,
+  LEFT_HEEL: 29,
+  RIGHT_HEEL: 30,
+  LEFT_FOOT_INDEX: 31,
+  RIGHT_FOOT_INDEX: 32,
 } as const;
 
-/** 좌우 구분 없는 관절 이름. 어느 쪽을 쓸지는 프레임마다 더 잘 보이는 쪽으로 정한다 */
-export type Joint = "shoulder" | "hip" | "knee" | "ankle";
+/** 좌우 구분 없는 관절 이름 */
+export type LegJoint = "shoulder" | "hip" | "knee" | "ankle";
+export type Joint = LegJoint | "heel" | "toe";
 
 /** 한쪽 다리. 좌표는 화면 비율을 보정한 값 */
 export interface Leg {
@@ -45,22 +52,30 @@ export interface Leg {
   visible: boolean;
 }
 
-/** 한 프레임에서 뽑은 판정용 측정값 */
+/** 좌우 관절의 가운데 점으로 본 몸 전체. 좌표는 화면 비율을 보정한 값 */
+export interface Body {
+  points: Record<Joint, { x: number; y: number }>;
+  /** 카메라를 정면으로 보면 0°, 완전히 옆으로 서면 90° */
+  yaw: number;
+}
+
+/** 한 프레임에서 뽑은 판정용 값 */
 export interface PoseFeatures {
-  /** 운동 설정의 `metrics` 이름 → 값 */
-  metrics: Record<string, number>;
-  /** 판정에 쓴 쪽 (가시성 높은 쪽) */
+  /** 횟수를 세는 각도 (운동 설정의 `rep.joints`) */
+  angle: number;
+  /** 각도를 잰 쪽 (가시성 높은 쪽) */
   side: "left" | "right";
   /** 양쪽 다리 — 정말 그 운동의 동작이었는지 확인하는 데 쓴다 */
   legs: { left: Leg; right: Leg };
+  /** 몸 전체 — 자세를 판정하는 데 쓴다 */
+  body: Body;
 }
 
-/** 한 회(rep) 동안 누적된 지표 — 판정 입력 */
+/** 한 회(rep)의 지표 — 판정 입력 */
 export interface RepMetric {
   repIndex: number;
-  /** 회 중 측정값별 최솟값·최댓값 */
-  min: Record<string, number>;
-  max: Record<string, number>;
+  /** 가장 낮은 자세에서 잰 값. 키는 운동 설정의 `posture` 이름 */
+  posture: Record<string, number>;
   /** 시작 → 최저점 */
   descentMs: number;
   /** 최저점 → 완료 */

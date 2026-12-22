@@ -1,19 +1,13 @@
 export const CORE_VERSION = "0.0.0";
 
 export * from "./types";
-export {
-  angleABC,
-  angleFromVertical,
-  extractFeatures,
-  isFullBodyInFrame,
-} from "./angle";
+export { angleABC, extractFeatures, isFullBodyInFrame } from "./angle";
 export type {
   ExerciseConfig,
+  FaultCondition,
   FaultRule,
-  Limit,
-  MetricDef,
+  PostureDef,
   RepRule,
-  RepStat,
 } from "./exercise";
 export { EXERCISES, getExercise } from "./exercises";
 export type { ExerciseId, FaultIdOf } from "./exercises";

@@ -93,7 +93,8 @@ export function PlacementStage({ onNext }: { onNext: () => void }) {
       </h2>
       <p className="text-dark-ink-soft mt-3 text-center text-base leading-relaxed">
         화면에서 <b className="text-brand-300 font-bold">약 2m</b> 떨어져,
-        옆으로 <b className="text-brand-300 font-bold">45°</b> 돌아 서주세요.
+        <b className="text-brand-300 font-bold">옆모습</b>이 보이게 돌아
+        서주세요.
         <br />
         머리부터 발끝까지 화면에 들어오면{" "}
         <b className="text-brand-300 font-bold">자동으로 시작</b>해요.

@@ -22,13 +22,9 @@ describe("fixture 회귀 하네스", () => {
       expect(checkFixture(fixture).failures).toEqual([]);
     });
 
-    // 초기 촬영본 5종은 원본 화면 비율이 기록돼 있지 않다. 어느 쪽이었든 의도대로
-    // 판정되는지 확인한다. (비율이 기록된 fixture는 위 검증으로 충분해 건너뛴다)
-    it.skipIf(fixture.frames[0]?.aspectRatio !== undefined).each([
-      ["4:3", 4 / 3],
-      ["16:9", 16 / 9],
-    ])("원본이 %s였어도 기대를 만족한다", (_label, aspectRatio) => {
-      const frames = fixture.frames.map((f) => ({ ...f, aspectRatio }));
+    // 원본 화면 비율이 추정값이라, 추정이 조금 틀렸어도 의도대로 판정되는지 확인한다
+    it.each([1.45, 1.55])("화면 비율이 %s였어도 기대를 만족한다", (ratio) => {
+      const frames = fixture.frames.map((f) => ({ ...f, aspectRatio: ratio }));
       expect(
         checkFixture({ ...fixture, baseline: undefined, frames }).failures,
       ).toEqual([]);

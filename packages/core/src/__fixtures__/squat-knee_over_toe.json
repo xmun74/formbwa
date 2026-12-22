@@ -3,7 +3,8 @@
   "exerciseId": "squat",
   "note": "불량 스쿼트 (무릎이 발끝보다 앞으로 쏠림)",
   "expect": {
-    "mustInclude": ["knee_over_toe"]
+    "everyRep": ["knee_over_toe"],
+    "mustExclude": ["back_bent"]
   },
   "baseline": 179,
   "sourceFile": "squat-knee_over_toe.mov",

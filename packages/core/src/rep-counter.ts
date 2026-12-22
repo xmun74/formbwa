@@ -1,16 +1,22 @@
 /**
- * 반복 카운트 상태머신 (F1-1, TRD-FE §5.1). 어떤 측정값으로 셀지는 운동 설정이 정한다.
+ * 반복 카운트 상태머신 (F1-1, TRD-FE §5.1). 어떤 각도로 셀지는 운동 설정이 정한다.
  * READY → DESCENDING → (최저점) → ASCENDING → 1회 완료(count++) → READY.
- * 측정값의 히스테리시스로 한 회를 스스로 잡는다 (시범 영상과 무관 — §5.3).
+ * 각도의 히스테리시스로 한 회를 스스로 잡는다 (시범 영상과 무관 — §5.3).
  *
- * "BOTTOM"은 별도 상태가 아니라 DESCENDING 중 측정값의 최저점으로 잡는다
+ * "BOTTOM"은 별도 상태가 아니라 DESCENDING 중 각도의 최저점으로 잡는다
  * (min을 추적하다 reboundDelta만큼 다시 늘면 최저점을 지난 것 → ASCENDING).
  */
 import type { ExerciseConfig } from "./exercise";
 import { passesMotionGuard } from "./motion-guard";
-import type { PoseFeatures, RepMetric } from "./types";
+import { measurePosture, median, standingBody } from "./posture";
+import type { Body, PoseFeatures, RepMetric } from "./types";
 
 export type RepState = "ready" | "descending" | "ascending";
+
+/** 서 있는 자세의 기준으로 기억할 프레임 수 (20fps에서 약 2초) */
+const STANDING_FRAMES = 40;
+/** 최저점과 각도 차이가 이 안인 프레임들의 중앙값으로 자세를 잰다 (한 프레임이 튀어도 안전) */
+const BOTTOM_RANGE = 10;
 
 export class RepCounter {
   private state: RepState = "ready";
@@ -18,11 +24,10 @@ export class RepCounter {
 
   // 진행 중인 회의 누적치
   private bottom = Infinity;
-  private min: Record<string, number> = {};
-  private max: Record<string, number> = {};
   private tStart = 0;
   private tBottom = 0;
   private frames: PoseFeatures[] = [];
+  private standing: Body[] = [];
 
   /** @param baseline 시작 자세에서 잰 기준값 (캘리브레이션 결과) */
   constructor(
@@ -39,40 +44,38 @@ export class RepCounter {
   }
 
   /**
-   * 한 프레임 측정값 투입. 이 프레임에서 1회가 완료되면 RepMetric을, 아니면 null을 반환.
-   * 측정값이 줄었다 돌아왔어도 그 운동의 동작이 아니었으면 세지 않는다.
+   * 한 프레임 투입. 이 프레임에서 1회가 완료되면 RepMetric을, 아니면 null을 반환.
+   * 각도가 줄었다 돌아왔어도 그 운동의 동작이 아니었으면 세지 않는다.
    */
   update(f: PoseFeatures, timestampMs: number): RepMetric | null {
-    const { metric, startDelta, reboundDelta, returnDelta } = this.exercise.rep;
-    const value = f.metrics[metric];
-    if (value === undefined) return null;
-
-    if (this.state !== "ready") this.accumulate(f);
+    const { startDelta, reboundDelta, returnDelta } = this.exercise.rep;
+    if (this.state !== "ready") this.frames.push(f);
 
     switch (this.state) {
       case "ready":
-        if (value < this.baseline - startDelta) {
+        if (f.angle < this.baseline - startDelta) {
           this.state = "descending";
           this.tStart = timestampMs;
           this.tBottom = timestampMs;
-          this.bottom = value;
-          this.min = { ...f.metrics };
-          this.max = { ...f.metrics };
+          this.bottom = f.angle;
           this.frames = [f];
+        } else if (f.angle > this.baseline - reboundDelta) {
+          this.standing.push(f.body);
+          if (this.standing.length > STANDING_FRAMES) this.standing.shift();
         }
         break;
 
       case "descending":
-        if (value <= this.bottom) {
-          this.bottom = value;
+        if (f.angle <= this.bottom) {
+          this.bottom = f.angle;
           this.tBottom = timestampMs;
-        } else if (value > this.bottom + reboundDelta) {
+        } else if (f.angle > this.bottom + reboundDelta) {
           this.state = "ascending";
         }
         break;
 
       case "ascending":
-        if (value > this.baseline - returnDelta) {
+        if (f.angle > this.baseline - returnDelta) {
           this.state = "ready";
           if (!passesMotionGuard(this.frames, this.exercise, this.baseline)) {
             return null;
@@ -80,9 +83,7 @@ export class RepCounter {
           this.count += 1;
           return {
             repIndex: this.count,
-            // 세는 기준값은 올라오는 중의 흔들림을 빼고, 하강에서 잡은 최저점을 쓴다
-            min: { ...this.min, [metric]: this.bottom },
-            max: this.max,
+            posture: this.measureBottom(),
             descentMs: this.tBottom - this.tStart,
             ascentMs: timestampMs - this.tBottom,
           };
@@ -93,11 +94,19 @@ export class RepCounter {
     return null;
   }
 
-  private accumulate(f: PoseFeatures): void {
-    this.frames.push(f);
-    for (const [name, value] of Object.entries(f.metrics)) {
-      this.min[name] = Math.min(this.min[name] ?? value, value);
-      this.max[name] = Math.max(this.max[name] ?? value, value);
-    }
+  private measureBottom(): Record<string, number> {
+    const standing = standingBody(
+      // 서 있는 모습을 본 적이 없으면(앉은 채 시작) 이 회의 마지막, 가장 편 자세로 대신한다
+      this.standing.length > 0 ? this.standing : [this.frames.at(-1)!.body],
+    );
+    const low = this.frames.filter(
+      (f) => f.angle <= this.bottom + BOTTOM_RANGE,
+    );
+    return Object.fromEntries(
+      Object.entries(this.exercise.posture).map(([name, def]) => [
+        name,
+        median(low.map((f) => measurePosture(def, f.body, standing))),
+      ]),
+    );
   }
 }

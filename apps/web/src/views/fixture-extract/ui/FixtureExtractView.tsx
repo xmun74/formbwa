@@ -10,7 +10,7 @@ import {
   type JudgeEvent,
   type PoseFrame,
 } from "@repo/core";
-import { preloadPoseModel } from "@/shared/lib/pose";
+import { preloadPoseModel, toLandmarks } from "@/shared/lib/pose";
 
 /**
  * fixture 추출 도구 (dev 전용, TRD-FE §5.4) — 로컬 운동 영상 → 랜드마크 시퀀스 JSON.
@@ -145,14 +145,11 @@ export function FixtureExtractView() {
           const res = landmarker.detectForVideo(video, performance.now());
           const raw = res.landmarks?.[0];
           if (raw) {
-            const landmarks = raw.map((p) => ({
-              x: p.x,
-              y: p.y,
-              z: p.z,
-              visibility: p.visibility ?? 1,
-            }));
+            const landmarks = toLandmarks(raw);
+            const world = res.worldLandmarks?.[0];
             frames.push({
               landmarks,
+              worldLandmarks: world && toLandmarks(world),
               timestampMs: Math.round(mt * 1000),
               aspectRatio: video.videoWidth / video.videoHeight,
             });
@@ -267,7 +264,7 @@ export function FixtureExtractView() {
             <input
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="정상 스쿼트 8회 (측면 45°)"
+              placeholder="정상 스쿼트 8회 (측면 60°)"
               className="border-line bg-canvas mt-1 w-full rounded-lg border px-3 py-2 text-base"
             />
           </label>

@@ -71,8 +71,8 @@ export function WorkoutView() {
 
   // /prepare 캘리브레이션을 건너뛰었으면 운동 설정의 기본값
   const baseline = measuredBaseline ?? exercise.rep.defaultBaseline;
-  const judgeRef = useRef({ exercise, baseline }); // onFeatures(deps []) 클로저용
-  judgeRef.current = { exercise, baseline };
+  const exerciseRef = useRef(exercise); // onFeatures(deps []) 클로저용
+  exerciseRef.current = exercise;
   const counterRef = useRef<RepCounter | null>(null);
   counterRef.current ??= new RepCounter(exercise, baseline);
   const coachRef = useRef<Coach | null>(null);
@@ -113,17 +113,15 @@ export function WorkoutView() {
     if (phaseRef.current !== "exercising") return; // 휴식 중엔 판정 안 함
     const rep = counterRef.current!.update(features, tMs);
     if (!rep) return;
-    const { exercise, baseline } = judgeRef.current;
+    const exercise = exerciseRef.current;
     const events = judgeRep(rep, exercise, {
-      baseline,
       graceReps: LIVE_GRACE_REPS,
     });
     // [depth-debug] 임시(dev 전용): 회당 판정 근거. 몸으론 정상인데 결함이 나오면 오탐.
     if (process.env.NODE_ENV !== "production") {
       console.log("[depth-debug] rep", {
         idx: rep.repIndex,
-        baseline: Math.round(baseline),
-        bottom: Math.round(rep.min[exercise.rep.metric]!),
+        ...rep.posture,
         faults: events.slice(1).map((e) => e.type),
       });
     }
