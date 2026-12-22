@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { runSquatPipeline } from "./pipeline";
+import { EXERCISES } from "./exercises";
+import { runPipeline } from "./pipeline";
 import { LM, type Landmark, type PoseFrame } from "./types";
 
 /** 한쪽 다리: 엉덩이 높이와 발 위치를 주면 무릎은 앞으로 굽는다 (다리 길이 0.5) */
@@ -58,7 +59,7 @@ function countReps(
       frames.push(frame(...pose(k, rep), frames.length * 50));
     }
   }
-  return runSquatPipeline(frames, { standingKneeAngle: 175 }).filter(
+  return runPipeline(EXERCISES.squat, frames, { baseline: 175 }).filter(
     (e) => e.type === "rep_counted",
   ).length;
 }

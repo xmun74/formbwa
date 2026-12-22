@@ -1,19 +1,5 @@
-import type { JudgeEventType } from "@repo/core";
+import type { FaultRule } from "@repo/core";
 import type { SetResult } from "@/entities/workout";
-
-/**
- * 라이브 집계값 → 세트 요약(SetResult) 조립 (F1-6).
- * 지적 포인트는 세트 중 누적된 결함 횟수에서 상위 2개.
- * coachComment는 임시 템플릿 — 2단계 AI 리포트(F2-3)에서 캐릭터 톤 총평으로 교체.
- */
-const FAULT_META: Partial<
-  Record<JudgeEventType, { label: string; tone: "coral" | "amber" }>
-> = {
-  back_bent: { label: "허리 굽음", tone: "coral" },
-  knee_over_toe: { label: "무릎 전방 이탈", tone: "coral" },
-  knee_shallow: { label: "깊이 부족", tone: "amber" },
-  tempo_too_fast: { label: "너무 빠름", tone: "amber" },
-};
 
 function formatDuration(ms: number): string {
   const total = Math.max(0, Math.round(ms / 1000));
@@ -26,27 +12,36 @@ interface BuildArgs {
   reps: number;
   goodReps: number;
   targetReps: number;
-  faultCounts: Partial<Record<JudgeEventType, number>>;
+  /** 운동 설정의 결함 목록 — 이름과 심각도를 여기서 읽는다 */
+  faults: readonly FaultRule[];
+  faultCounts: Record<string, number>;
   durationMs: number;
 }
 
+/**
+ * 라이브 집계값 → 세트 요약(SetResult) 조립 (F1-6).
+ * 지적 포인트는 세트 중 누적된 결함 횟수에서 상위 2개.
+ * coachComment는 임시 템플릿 — 2단계 AI 리포트(F2-3)에서 캐릭터 톤 총평으로 교체.
+ */
 export function buildSetResult({
   reps,
   goodReps,
   targetReps,
   faultCounts,
   durationMs,
+  faults,
 }: BuildArgs): SetResult {
   const quality = reps > 0 ? Math.round((goodReps / reps) * 100) : 0;
 
-  const points = Object.entries(faultCounts)
-    .filter(([type, count]) => count > 0 && FAULT_META[type as JudgeEventType])
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 2)
-    .map(([type, count]) => {
-      const meta = FAULT_META[type as JudgeEventType]!;
-      return { label: meta.label, count, tone: meta.tone };
-    });
+  const points = faults
+    .map((f) => ({
+      label: f.label,
+      count: faultCounts[f.id] ?? 0,
+      tone: f.severity === "major" ? ("coral" as const) : ("amber" as const),
+    }))
+    .filter((p) => p.count > 0)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 2);
 
   const coachComment =
     reps === 0

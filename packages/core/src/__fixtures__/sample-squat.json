@@ -1,5 +1,6 @@
 {
   "name": "sample-squat (synthetic)",
+  "exerciseId": "squat",
   "note": "합성 데이터 — 실제 촬영본으로 교체. 3회(깊게2·얕게1)",
   "expect": {
     "repCount": 3,

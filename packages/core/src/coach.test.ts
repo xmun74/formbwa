@@ -21,9 +21,9 @@ describe("Coach.decide", () => {
     expect(coach.decide([REP, ev("knee_shallow", 0.5)], 0).clipKey).toBeNull();
   });
 
-  it("우선순위: back_bent가 knee_shallow보다 먼저", () => {
+  it("우선순위: 앞에 온 결함 하나만 말한다", () => {
     const coach = new Coach();
-    const events = [REP, ev("knee_shallow", 0.9), ev("back_bent", 0.9)];
+    const events = [REP, ev("back_bent", 0.9), ev("knee_shallow", 0.9)];
     expect(coach.decide(events, 0).clipKey).toBe("back_bent");
   });
 

@@ -1,23 +1,43 @@
 import { describe, expect, it } from "vitest";
-import { defaultJudgeConfig, judgeRep } from "./judge";
+import { EXERCISES } from "./exercises";
+import { judgeRep } from "./judge";
 import type { JudgeEventType, RepMetric } from "./types";
 
-const cfg = defaultJudgeConfig(172); // depthTarget 107, lean 53, kot 0.75, fast 350, grace 2
+const SQUAT = EXERCISES.squat;
+const opts = { baseline: 172 }; // 깊이 목표 107, 그레이스 2
 
-function makeRep(over: Partial<RepMetric> = {}): RepMetric {
-  return {
+interface SquatRep {
+  repIndex: number;
+  minKneeAngle: number;
+  maxTorsoLean: number;
+  maxKneeOverToe: number;
+  descentMs: number;
+}
+
+function makeRep(over: Partial<SquatRep> = {}): RepMetric {
+  const rep: SquatRep = {
     repIndex: 3, // 그레이스(2) 이후
     minKneeAngle: 95, // 충분히 깊음
     maxTorsoLean: 20,
     maxKneeOverToe: 0.2,
     descentMs: 800,
-    ascentMs: 700,
     ...over,
+  };
+  return {
+    repIndex: rep.repIndex,
+    min: { kneeAngle: rep.minKneeAngle, torsoLean: 0, kneeOverToe: 0 },
+    max: {
+      kneeAngle: 172,
+      torsoLean: rep.maxTorsoLean,
+      kneeOverToe: rep.maxKneeOverToe,
+    },
+    descentMs: rep.descentMs,
+    ascentMs: 700,
   };
 }
 
 function types(rep: RepMetric): JudgeEventType[] {
-  return judgeRep(rep, cfg).map((e) => e.type);
+  return judgeRep(rep, SQUAT, opts).map((e) => e.type);
 }
 
 describe("judgeRep", () => {
@@ -66,7 +86,7 @@ describe("judgeRep", () => {
   });
 
   it("결함이 뚜렷할수록 confidence가 0.8을 넘는다 (coach 발화 조건)", () => {
-    const events = judgeRep(makeRep({ maxTorsoLean: 75 }), cfg);
+    const events = judgeRep(makeRep({ maxTorsoLean: 75 }), SQUAT, opts);
     const backBent = events.find((e) => e.type === "back_bent");
     expect(backBent!.confidence).toBeGreaterThan(0.8);
   });

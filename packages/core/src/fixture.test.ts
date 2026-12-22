@@ -30,8 +30,7 @@ describe("fixture 회귀 하네스", () => {
     ])("원본이 %s였어도 기대를 만족한다", (_label, aspectRatio) => {
       const frames = fixture.frames.map((f) => ({ ...f, aspectRatio }));
       expect(
-        checkFixture({ ...fixture, standingKneeAngle: undefined, frames })
-          .failures,
+        checkFixture({ ...fixture, baseline: undefined, frames }).failures,
       ).toEqual([]);
     });
   });

@@ -12,17 +12,15 @@
  * ⚠️ 지금은 자막 텍스트 소스(스타터). 분량 확대는 LLM 생성(카테고리×페르소나) 후 큐레이션.
  *   확정 텍스트로 mp3 일괄 생성 → `public/audio/{coachId}/manifest.json` (사투리 게이트 PRD §12 후).
  */
+import type { ExerciseId, FaultIdOf } from "@repo/core";
 
 type CoachId = "pt" | "busan";
 
-/** 운동별 멘트: 시작 자세 설명 + 결함 교정(키 = judge 이벤트) */
-interface ExerciseMnemonics {
-  form_intro: string[];
-  knee_shallow: string[];
-  back_bent: string[];
-  knee_over_toe: string[];
-  tempo_too_fast: string[];
-}
+/** 운동별 멘트: 시작 자세 설명 + 결함 교정(키 = 운동 설정의 결함 id) */
+type ExerciseMnemonics<E extends ExerciseId> = Record<
+  "form_intro" | FaultIdOf<E>,
+  string[]
+>;
 
 /** 코치별 멘트: 공통(동기부여·칭찬) + 운동별(exerciseId → lines) */
 interface CoachMnemonics {
@@ -30,7 +28,8 @@ interface CoachMnemonics {
   good_rep: string[];
   /** 막판 카운트다운 — index+1 = 남은 회수 (예: [4] = 5개 남음, [0] = 마지막 1개). */
   countdown: string[];
-  exercises: Record<string, ExerciseMnemonics>;
+  /** 운동이나 결함을 추가하고 멘트를 빠뜨리면 타입 검사가 실패한다 */
+  exercises: { [E in ExerciseId]: ExerciseMnemonics<E> };
 }
 
 export const MNEMONICS: Record<CoachId, CoachMnemonics> = {
@@ -163,9 +162,10 @@ export function pickLine(
 ): string | null {
   const coach = MNEMONICS[coachId as CoachId];
   if (!coach) return null;
+  const exercises: Record<string, Record<string, string[]>> = coach.exercises;
   const lines = isCommonKey(clipKey)
     ? coach[clipKey]
-    : coach.exercises[exerciseId]?.[clipKey as keyof ExerciseMnemonics];
+    : exercises[exerciseId]?.[clipKey];
   if (!lines || lines.length === 0) return null;
   const pool = exclude ? lines.filter((l) => l !== exclude) : lines;
   if (pool.length === 0) return null;

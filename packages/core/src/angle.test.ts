@@ -5,7 +5,10 @@ import {
   extractFeatures,
   isFullBodyInFrame,
 } from "./angle";
+import { EXERCISES } from "./exercises";
 import { LM, type Landmark, type PoseFrame } from "./types";
+
+const SQUAT = EXERCISES.squat;
 
 describe("angleABC", () => {
   it("직각을 90도로 계산한다", () => {
@@ -65,10 +68,10 @@ describe("extractFeatures", () => {
       [LM.LEFT_KNEE]: { x: 0, y: 2 },
       [LM.LEFT_ANKLE]: { x: 0, y: 3 },
     });
-    const f = extractFeatures(frame);
+    const f = extractFeatures(frame, SQUAT);
     expect(f).not.toBeNull();
     expect(f!.side).toBe("left");
-    expect(f!.kneeAngle).toBeCloseTo(180);
+    expect(f!.metrics.kneeAngle).toBeCloseTo(180);
   });
 
   it("핵심 관절 가시성이 낮으면 null (판정 제외)", () => {
@@ -78,7 +81,7 @@ describe("extractFeatures", () => {
       [LM.LEFT_ANKLE]: { x: 0, y: 3, visibility: 0.2 },
       [LM.LEFT_SHOULDER]: { x: 0, y: 0, visibility: 0.2 },
     });
-    expect(extractFeatures(frame)).toBeNull();
+    expect(extractFeatures(frame, SQUAT)).toBeNull();
   });
 });
 
@@ -107,18 +110,18 @@ describe("extractFeatures — 화면 비율 보정", () => {
     ["16:9", 1280, 720],
     ["세로 9:16", 720, 1280],
   ])("%s 화면에서도 픽셀 좌표로 잰 값과 같다", (_label, width, height) => {
-    const f = extractFeatures(capture(width, height))!;
+    const f = extractFeatures(capture(width, height), SQUAT)!;
     const [shoulder, hip, knee, ankle] = Object.values(pose);
-    expect(f.kneeAngle).toBeCloseTo(angleABC(hip!, knee!, ankle!));
-    expect(f.torsoLean).toBeCloseTo(angleFromVertical(hip!, shoulder!));
-    expect(f.kneeOverToe).toBeCloseTo(50 / Math.hypot(50, 100));
+    expect(f.metrics.kneeAngle).toBeCloseTo(angleABC(hip!, knee!, ankle!));
+    expect(f.metrics.torsoLean).toBeCloseTo(angleFromVertical(hip!, shoulder!));
+    expect(f.metrics.kneeOverToe).toBeCloseTo(50 / Math.hypot(50, 100));
   });
 
   it("aspectRatio가 없으면 보정하지 않는다 (기존 fixture 호환)", () => {
     const frame = capture(640, 480);
-    expect(extractFeatures({ ...frame, aspectRatio: undefined })).toEqual(
-      extractFeatures({ ...frame, aspectRatio: 1 }),
-    );
+    expect(
+      extractFeatures({ ...frame, aspectRatio: undefined }, SQUAT),
+    ).toEqual(extractFeatures({ ...frame, aspectRatio: 1 }, SQUAT));
   });
 });
 

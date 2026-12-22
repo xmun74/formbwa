@@ -1,10 +1,11 @@
 {
   "name": "squat-back_bent",
+  "exerciseId": "squat",
   "note": "불량 스쿼트 3회 (허리를 너무 많이 굽힘)",
   "expect": {
     "mustInclude": ["back_bent"]
   },
-  "standingKneeAngle": 174,
+  "baseline": 174,
   "sourceFile": "squat-back_bent.mov",
   "capturedFps": 20,
   "frameCount": 127,

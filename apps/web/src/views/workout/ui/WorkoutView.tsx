@@ -6,14 +6,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Coach,
   DEFAULT_COACH_CONFIG,
-  DEFAULT_SQUAT_CONFIG,
-  defaultJudgeConfig,
   judgeRep,
-  SquatFSM,
-  type JudgeEventType,
+  RepCounter,
   type PoseFeatures,
 } from "@repo/core";
-import { displayName, useWorkoutStore } from "@/entities/workout";
+import {
+  displayName,
+  useExerciseConfig,
+  useWorkoutStore,
+} from "@/entities/workout";
 import { ROUTES } from "@/shared/config";
 import { track } from "@/shared/lib/analytics";
 import { playClip, stopClip } from "@/shared/lib/audio";
@@ -29,9 +30,6 @@ import {
   SET_END_DELAY_MS,
   SET_TARGET_REPS,
 } from "../model/workout";
-
-// /prepare 캘리브레이션 미측정 시 기본값
-const DEFAULT_STANDING_KNEE_ANGLE = 170;
 
 // 실사용 튜닝 (fixture 검증과 별개 — 라이브는 더 자주·바로 교정). core 기본값은 보수적이라 여기서 완화.
 const LIVE_GRACE_REPS = 0; // 첫 회부터 교정
@@ -60,8 +58,9 @@ export function WorkoutView() {
     totalSets,
     coach,
     nickname,
-    standingKneeAngle,
+    baseline: measuredBaseline,
   } = useWorkoutStore();
+  const exercise = useExerciseConfig();
   const setResult = useWorkoutStore((s) => s.setResult);
   const nextSet = useWorkoutStore((s) => s.nextSet);
   // 표시 이름(비면 "회원"). 운동 중엔 안 바뀌지만 onFeatures 클로저용으로 ref에도 보관
@@ -70,18 +69,12 @@ export function WorkoutView() {
   nameRef.current = name;
   const panel = `border-dark-line relative overflow-hidden rounded-2xl border ${DARK_STRIPE}`;
 
-  const standing = standingKneeAngle ?? DEFAULT_STANDING_KNEE_ANGLE;
-  const standingRef = useRef(standing); // onFeatures(deps []) 클로저용 — [depth-debug]
-  standingRef.current = standing;
-  const fsmRef = useRef<SquatFSM | null>(null);
-  fsmRef.current ??= new SquatFSM({
-    standingKneeAngle: standing,
-    ...DEFAULT_SQUAT_CONFIG,
-  });
-  const judgeCfgRef = useRef({
-    ...defaultJudgeConfig(standing),
-    graceReps: LIVE_GRACE_REPS,
-  });
+  // /prepare 캘리브레이션을 건너뛰었으면 운동 설정의 기본값
+  const baseline = measuredBaseline ?? exercise.rep.defaultBaseline;
+  const judgeRef = useRef({ exercise, baseline }); // onFeatures(deps []) 클로저용
+  judgeRef.current = { exercise, baseline };
+  const counterRef = useRef<RepCounter | null>(null);
+  counterRef.current ??= new RepCounter(exercise, baseline);
   const coachRef = useRef<Coach | null>(null);
   coachRef.current ??= new Coach(LIVE_COACH_CONFIG);
   const coachIdRef = useRef(coach.id);
@@ -92,7 +85,7 @@ export function WorkoutView() {
   const lastMotivationMsRef = useRef(0);
 
   // 세트 종료 요약용 누적치 (리렌더 불필요 → ref)
-  const faultCountsRef = useRef<Partial<Record<JudgeEventType, number>>>({});
+  const faultCountsRef = useRef<Record<string, number>>({});
   const startMsRef = useRef(performance.now());
 
   const [reps, setReps] = useState(0);
@@ -118,18 +111,20 @@ export function WorkoutView() {
 
   const onFeatures = useCallback((features: PoseFeatures, tMs: number) => {
     if (phaseRef.current !== "exercising") return; // 휴식 중엔 판정 안 함
-    const rep = fsmRef.current!.update(features, tMs);
+    const rep = counterRef.current!.update(features, tMs);
     if (!rep) return;
-    const events = judgeRep(rep, judgeCfgRef.current);
-    // [depth-debug] 임시(dev 전용): 회당 깊이 판정 근거. shallow=true인데 몸으론 정상 깊이면 오탐.
+    const { exercise, baseline } = judgeRef.current;
+    const events = judgeRep(rep, exercise, {
+      baseline,
+      graceReps: LIVE_GRACE_REPS,
+    });
+    // [depth-debug] 임시(dev 전용): 회당 판정 근거. 몸으론 정상인데 결함이 나오면 오탐.
     if (process.env.NODE_ENV !== "production") {
       console.log("[depth-debug] rep", {
         idx: rep.repIndex,
-        S: standingRef.current,
-        minKnee: Math.round(rep.minKneeAngle),
-        target: Math.round(judgeCfgRef.current.depthTargetAngle),
-        bend: Math.round(standingRef.current - rep.minKneeAngle),
-        shallow: events.some((e) => e.type === "knee_shallow"),
+        baseline: Math.round(baseline),
+        bottom: Math.round(rep.min[exercise.rep.metric]!),
+        faults: events.slice(1).map((e) => e.type),
       });
     }
     setReps(rep.repIndex);
@@ -219,7 +214,10 @@ export function WorkoutView() {
   // 화면 떠날 때 남은 재생(mp3·음성) 중단
   useEffect(() => stopClip, []);
 
-  const { videoRef, canvasRef, status } = useCameraPose({ onFeatures });
+  const { videoRef, canvasRef, status } = useCameraPose({
+    exercise,
+    onFeatures,
+  });
 
   // 세트 시작 이름 호명 — 카메라 준비되면 1회. 비-실시간이라 런타임 TTS 허용(§6.1)
   useEffect(() => {
@@ -244,10 +242,7 @@ export function WorkoutView() {
   // 다음 세트 시작 — 상태·엔진 리셋 후 다시 운동 (자동 진행)
   const startNextSet = useCallback(() => {
     nextSet();
-    fsmRef.current = new SquatFSM({
-      standingKneeAngle: standing,
-      ...DEFAULT_SQUAT_CONFIG,
-    });
+    counterRef.current = new RepCounter(exercise, baseline);
     coachRef.current = new Coach(LIVE_COACH_CONFIG);
     faultCountsRef.current = {};
     startMsRef.current = performance.now();
@@ -259,7 +254,7 @@ export function WorkoutView() {
     setGoodReps(0);
     setCaption(personalize("다음 세트 시작!", nameRef.current));
     setPhase("exercising");
-  }, [nextSet, standing]);
+  }, [nextSet, exercise, baseline]);
 
   // 세트 완료 — 마지막 세트면 요약, 아니면 휴식 후 다음 세트. 멘트 여유 뒤 전환(오디오 안 잘리게).
   const completeSet = useCallback(() => {
@@ -274,6 +269,7 @@ export function WorkoutView() {
     // 완료 시점의 세트 결과를 항상 저장 → 세트 경계에서 '세트 끝내기'를 눌러도 직전 세트가 요약에 남는다.
     setResult(
       buildSetResult({
+        faults: exercise.faults,
         reps,
         goodReps,
         targetReps: SET_TARGET_REPS,
@@ -289,7 +285,17 @@ export function WorkoutView() {
         setPhase("resting");
       }
     }, SET_END_DELAY_MS);
-  }, [reps, goodReps, quality, name, setNo, totalSets, setResult, router]);
+  }, [
+    exercise,
+    reps,
+    goodReps,
+    quality,
+    name,
+    setNo,
+    totalSets,
+    setResult,
+    router,
+  ]);
 
   // "세트 끝내기" 버튼 — 자동 완료(휴식→다음 세트)와 별개로, 현재 세트 기준으로 **즉시** 요약 화면으로.
   // 지연·휴식 없이 바로 전환하고, 재생 중이던 멘트는 끊는다.
@@ -303,6 +309,7 @@ export function WorkoutView() {
       track("set_completed", { reps, quality });
       setResult(
         buildSetResult({
+          faults: exercise.faults,
           reps,
           goodReps,
           targetReps: SET_TARGET_REPS,
@@ -312,7 +319,7 @@ export function WorkoutView() {
       );
     }
     router.push(ROUTES.SUMMARY);
-  }, [reps, goodReps, quality, setResult, router]);
+  }, [exercise, reps, goodReps, quality, setResult, router]);
 
   // 목표 횟수를 채우면 자동으로 세트 완료
   useEffect(() => {

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { EXERCISES, getExercise, type ExerciseConfig } from "@repo/core";
 
 /**
  * 이번 운동 도메인 상태 — 라우트를 건너 유지 (TRD-FE §3.2).
@@ -40,13 +41,13 @@ interface WorkoutState {
   totalSets: number;
   /** TODO(M3): 판정 파이프라인 결과로 채운다. 지금은 목 기본값. */
   result: SetResult;
-  /** /prepare 캘리브레이션에서 잡은 기립 무릎 각도. 미측정이면 null → /workout이 기본값 사용 */
-  standingKneeAngle: number | null;
+  /** /prepare 캘리브레이션에서 잡은 시작 자세 기준값. 미측정이면 null → /workout이 기본값 사용 */
+  baseline: number | null;
 
   setNickname: (v: string) => void;
   setCoach: (c: WorkoutCoach) => void;
   setExercise: (exercise: { id: string; name: string }) => void;
-  setStandingKneeAngle: (deg: number) => void;
+  setBaseline: (v: number) => void;
   setResult: (r: SetResult) => void;
   /** 다음 세트로 (setNo 증가). 세트 자동 진행에서 호출 */
   nextSet: () => void;
@@ -86,13 +87,18 @@ export const useWorkoutStore = create<WorkoutState>()(
       setNo: 1,
       totalSets: 3,
       result: DEFAULT_RESULT,
-      standingKneeAngle: null,
+      baseline: null,
 
       setNickname: (v) => set({ nickname: v }),
       setCoach: (c) => set({ coach: c }),
       setExercise: ({ id, name }) =>
-        set({ exerciseId: id, exerciseName: name }),
-      setStandingKneeAngle: (deg) => set({ standingKneeAngle: deg }),
+        set((s) => ({
+          exerciseId: id,
+          exerciseName: name,
+          // 기준값은 운동마다 재는 관절이 달라 다른 종목으로 넘기지 않는다
+          baseline: id === s.exerciseId ? s.baseline : null,
+        })),
+      setBaseline: (v) => set({ baseline: v }),
       setResult: (r) => set({ result: r }),
       nextSet: () => set((s) => ({ setNo: s.setNo + 1 })),
       resetSetNo: () => set({ setNo: 1 }),
@@ -107,21 +113,30 @@ export const useWorkoutStore = create<WorkoutState>()(
     }),
     {
       name: "formbwa-workout",
-      version: 1,
+      version: 2,
       // 구버전 persist엔 coach.characterId가 없어 시범 영상이 안 뜸 → id로 매핑 (spec §4)
       migrate: (persisted, version) => {
         const s = persisted as Partial<WorkoutState> & {
           coach?: Partial<WorkoutCoach>;
+          standingKneeAngle?: number | null;
         };
         if (version < 1 && s.coach && !s.coach.characterId) {
           s.coach.characterId =
             s.coach.id === "busan" ? "character2" : "character1";
+        }
+        if (version < 2) {
+          s.baseline = s.standingKneeAngle ?? null;
+          delete s.standingKneeAngle;
         }
         return s as WorkoutState;
       },
     },
   ),
 );
+
+/** 고른 종목의 판정 설정. 설정이 없는 종목은 목록에서 고를 수 없어 스쿼트 대체는 안전장치다. */
+export const useExerciseConfig = (): ExerciseConfig =>
+  useWorkoutStore((s) => getExercise(s.exerciseId) ?? EXERCISES.squat);
 
 /** 닉네임 표시용 — 비어 있으면 "회원" */
 export function displayName(nickname: string): string {
