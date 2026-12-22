@@ -32,7 +32,7 @@ describe.each(Object.entries<ExerciseConfig>(EXERCISES))(
 
 describe("getExercise", () => {
   it("없는 운동이면 undefined", () => {
-    expect(getExercise("lunge")).toBeUndefined();
+    expect(getExercise("plank")).toBeUndefined();
     expect(getExercise("toString")).toBeUndefined();
   });
 });
@@ -43,6 +43,7 @@ describe("설정만으로 새 운동 판정", () => {
     id: "hip-hinge",
     rep: {
       joints: ["shoulder", "hip", "knee"],
+      side: "clearer",
       startDelta: 20,
       reboundDelta: 8,
       returnDelta: 15,

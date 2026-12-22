@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EXERCISES } from "./exercises";
 import { runPipeline } from "./pipeline";
 import { measurePosture, readBody, standingBody } from "./posture";
-import { LM, type Landmark, type PoseFrame } from "./types";
+import { LM, type Body, type Landmark, type PoseFrame } from "./types";
 
 /** 옆에서 본 자세: 정강이·상체는 앞으로 기운 각도, 허벅지는 수평에서 올라간 각도 */
 interface Pose {
@@ -137,5 +137,44 @@ describe("자세 → 판정", () => {
     ])("%s", (_label, pose, expected) => {
       expect(judge(pose, yaw)).toEqual(expected);
     });
+  });
+});
+
+describe("앞뒤 다리를 나눠 재기", () => {
+  const body = (front: "left" | "right", facing: 1 | -1): Body => {
+    const leg = (sign: number) => {
+      const at = (forward: number, up: number) => ({
+        x: facing * forward,
+        y: -up,
+      });
+      return {
+        shoulder: at(0, 1.3),
+        hip: at(0, 0.8),
+        // 앞다리는 무릎이 발목보다 0.1 앞, 뒷다리는 무릎이 발목보다 앞에 있다
+        knee: sign > 0 ? at(0.4, 0.4) : at(-0.1, 0.4),
+        ankle: sign > 0 ? at(0.3, 0) : at(-0.5, 0),
+        heel: at(sign * 0.3 - 0.05, 0),
+        toe: at(sign * 0.3 + 0.15, 0),
+      };
+    };
+    const [ahead, behind] = [leg(1), leg(-1)];
+    const sides =
+      front === "left"
+        ? { left: ahead, right: behind }
+        : { left: behind, right: ahead };
+    return { points: ahead, sides, yaw: 90, stride: 0.8 };
+  };
+
+  it.each([
+    ["left", 1],
+    ["right", 1],
+    ["left", -1],
+    ["right", -1],
+  ] as const)("앞발이 %s, 화면 방향 %s", (front, facing) => {
+    const standing = { forwardScale: facing, legLength: 0.8 };
+    const { frontShinLean, frontThighElevation } = EXERCISES.lunge.posture;
+    const b = body(front, facing);
+    expect(measurePosture(frontShinLean, b, standing)).toBeCloseTo(14, 0);
+    expect(measurePosture(frontThighElevation, b, standing)).toBeCloseTo(45, 0);
   });
 });

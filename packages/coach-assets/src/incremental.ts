@@ -1,14 +1,5 @@
 import { statSync } from "node:fs";
-
-/**
- * 산출물(mp4)이 없거나 입력(rig/clip)보다 오래됐으면 재렌더 필요 — 증분 렌더.
- * (순수: mtime 숫자 비교라 테스트 가능)
- */
-export const needsRenderFromMtimes = (
-  rigMs: number,
-  clipMs: number,
-  videoMs: number | null,
-): boolean => videoMs === null || videoMs < rigMs || videoMs < clipMs;
+import type { Combo } from "./types";
 
 const mtime = (p: string): number | null => {
   try {
@@ -18,10 +9,25 @@ const mtime = (p: string): number | null => {
   }
 };
 
-/** 파일시스템 버전 — 존재/mtime을 읽어 판단. */
+/** 산출물(mp4)이 없거나 입력보다 오래됐으면 다시 렌더한다 */
+export const isStale = (
+  inputMs: (number | null)[],
+  videoMs: number | null,
+): boolean => videoMs === null || inputMs.some((ms) => (ms ?? 0) > videoMs);
+
+/**
+ * 다시 렌더해야 하는가.
+ * 숫자로 적은 동작은 git으로 받을 때마다 파일 시각이 바뀌므로 내용의 지문을 비교한다.
+ * @param rendered 이 영상을 만들 때 쓴 동작의 지문
+ */
 export const needsRender = (
-  rigPath: string,
-  clipPath: string,
+  { rig, clip }: Combo,
   videoPath: string,
-): boolean =>
-  needsRenderFromMtimes(mtime(rigPath) ?? 0, mtime(clipPath) ?? 0, mtime(videoPath));
+  rendered: string | undefined,
+): boolean => {
+  const video = mtime(videoPath);
+  if (clip.fingerprint === undefined) {
+    return isStale([mtime(rig), mtime(clip.path)], video);
+  }
+  return isStale([mtime(rig)], video) || clip.fingerprint !== rendered;
+};

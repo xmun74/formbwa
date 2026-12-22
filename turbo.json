@@ -24,9 +24,13 @@
     "test": {
       "dependsOn": ["^build"]
     },
+    "@repo/coach-assets#test": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/public/coach-3d/**"]
+    },
     "render-demos": {
       "cache": false,
-      "passThroughEnv": ["BLENDER"]
+      "passThroughEnv": ["ASSETS_DIR", "BLENDER"]
     },
     "dev": {
       "cache": false,

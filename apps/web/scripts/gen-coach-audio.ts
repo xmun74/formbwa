@@ -22,31 +22,22 @@ const voices = JSON.parse(
   readFileSync(path.join(HERE, "voices.json"), "utf8"),
 ) as Record<string, VoiceCfg>;
 
-/**
- * clipKey → 텍스트 목록 (공통 motivation·good_rep + squat 운동 플랫).
- * 운동이 늘면 audio 키를 exercise별로 스코프해야 함(지금은 squat만이라 플랫 OK).
- */
-const clipLines = (
-  coachId: keyof typeof MNEMONICS,
-): Record<string, string[]> => {
-  const c = MNEMONICS[coachId];
-  const sq = c.exercises.squat;
-  // 막판 카운트다운: count1..count5 (각 단일 파일). playClip({clipKey:`count${remaining}`})
-  const counts: Record<string, string[]> = {};
-  c.countdown.forEach((line, i) => {
-    counts[`count${i + 1}`] = [line];
-  });
-  return {
-    motivation: c.motivation,
-    good_rep: c.good_rep,
-    form_intro: sq.form_intro,
-    knee_shallow: sq.knee_shallow,
-    back_bent: sq.back_bent,
-    knee_over_toe: sq.knee_over_toe,
-    tempo_too_fast: sq.tempo_too_fast,
-    ...counts,
-  };
-};
+type Lines = Record<string, string[]>;
+
+/** 모든 운동이 함께 쓰는 대사: 동기부여, 칭찬, 막판 카운트다운(count1..count5) */
+const commonLines = ({
+  motivation,
+  good_rep,
+  countdown,
+}: (typeof MNEMONICS)[keyof typeof MNEMONICS]): Lines => ({
+  motivation,
+  good_rep,
+  ...Object.fromEntries(countdown.map((line, i) => [`count${i + 1}`, [line]])),
+});
+
+/** 스쿼트 음성은 운동이 하나일 때 만들어 파일 이름에 운동이 없다 */
+const filePrefix = (exerciseId: string): string =>
+  exerciseId === "squat" ? "" : `${exerciseId}-`;
 
 const synth = async (text: string, cfg: VoiceCfg): Promise<Buffer> => {
   const res = await fetch(API_URL, {
@@ -82,29 +73,37 @@ const main = async (): Promise<void> => {
     }
     const dir = path.join(AUDIO_DIR, coachId);
     mkdirSync(dir, { recursive: true });
-    const clips: Record<string, string[]> = {};
-    for (const [clipKey, lines] of Object.entries(clipLines(coachId))) {
-      const files: string[] = [];
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i]!;
-        const file = `${clipKey}-${i + 1}.mp3`;
-        const dest = path.join(dir, file);
-        if (!force && existsSync(dest)) {
-          console.log(`[skip] ${coachId}/${file} (이미 있음)`);
-        } else {
-          console.log(`[gen] ${coachId}/${file}  "${line}"`);
-          writeFileSync(dest, await synth(line, cfg));
+    const synthAll = async (all: Lines, prefix = ""): Promise<Lines> => {
+      const clips: Lines = {};
+      for (const [clipKey, lines] of Object.entries(all)) {
+        const files: string[] = [];
+        for (const [i, line] of lines.entries()) {
+          const file = `${prefix}${clipKey}-${i + 1}.mp3`;
+          const dest = path.join(dir, file);
+          if (!force && existsSync(dest)) {
+            console.log(`[skip] ${coachId}/${file} (이미 있음)`);
+          } else {
+            console.log(`[gen] ${coachId}/${file}  "${line}"`);
+            writeFileSync(dest, await synth(line, cfg));
+          }
+          files.push(file);
         }
-        files.push(file);
+        clips[clipKey] = files;
       }
-      clips[clipKey] = files;
+      return clips;
+    };
+    const coach = MNEMONICS[coachId];
+    const clips = await synthAll(commonLines(coach));
+    const exercises: Record<string, Lines> = {};
+    for (const [exerciseId, lines] of Object.entries(coach.exercises)) {
+      exercises[exerciseId] = await synthAll(lines, filePrefix(exerciseId));
     }
     writeFileSync(
       path.join(dir, "manifest.json"),
-      JSON.stringify({ clips }, null, 2) + "\n",
+      JSON.stringify({ clips, exercises }, null, 2) + "\n",
     );
     console.log(
-      `[done] ${coachId} — clipKey ${Object.keys(clips).length}개 ✅`,
+      `[done] ${coachId} — 운동 ${Object.keys(exercises).length}개 ✅`,
     );
   }
 };

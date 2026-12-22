@@ -1,9 +1,11 @@
 import type { ExerciseConfig } from "../exercise";
+import { LUNGE } from "./lunge";
 import { SQUAT } from "./squat";
 
 /** 판정할 수 있는 운동 목록. 새 운동은 설정 파일을 만들고 여기에 한 줄 추가한다. */
 export const EXERCISES = {
   squat: SQUAT,
+  lunge: LUNGE,
 } as const satisfies Record<string, ExerciseConfig>;
 
 export type ExerciseId = keyof typeof EXERCISES;

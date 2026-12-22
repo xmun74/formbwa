@@ -161,13 +161,20 @@ export function applyPose(rest: Joints, pose: BodyPose): Posed {
         ? new Vector3(-out * 0.08, -0.02, (upper + lower) * 0.94)
         : pose.arms.kind === "chest"
           ? new Vector3(-out * 0.16, -0.08, 0.24)
-          : down;
+          : pose.arms.kind === "hips"
+            ? onTrunk(
+                r.hip.clone().add(new Vector3(out * 0.09, 0.1, 0.03)),
+              ).sub(shoulder)
+            : down;
     const arm = bend(
       shoulder,
       shoulder.clone().add(down.lerp(raised, pose.arms.amount)),
       upper,
       lower,
-      new Vector3(out * 0.5, -1, -0.2),
+      // 허리에 손을 얹으면 팔꿈치가 옆으로 벌어진다
+      pose.arms.kind === "hips"
+        ? new Vector3(out, 0, -0.6)
+        : new Vector3(out * 0.5, -1, -0.2),
     );
 
     const put = (part: string, m: Matrix4) => {
@@ -221,7 +228,7 @@ export function applyPose(rest: Joints, pose: BodyPose): Posed {
   return { joints, transforms };
 }
 
-/** 정답 확인용 — 자세를 잡은 뒤 관절 위치에서 직접 잰 값 */
+/** 정답 확인용 — 자세를 잡은 뒤 관절 위치에서 직접 잰 값. 발을 앞뒤로 벌렸으면 앞다리에서 잰다 */
 export interface Truth {
   shin: number;
   thigh: number;
@@ -233,16 +240,19 @@ export interface Truth {
 export function measureTruth({ left, right }: Joints): Truth {
   const mid = (key: keyof SideJoints) =>
     left[key].clone().add(right[key]).multiplyScalar(0.5);
-  const [shoulder, hip, knee, ankle, toe] = (
-    ["shoulder", "hip", "knee", "ankle", "toe"] as const
-  ).map(mid) as [Vector3, Vector3, Vector3, Vector3, Vector3];
+  const leg = legLengths({ left } as Joints);
+  const legLength = leg.shin + leg.thigh;
+  const stride = left.toe.z - right.toe.z;
+  const front = stride > 0 ? left : right;
+  const at = (key: "hip" | "knee" | "ankle" | "toe") =>
+    Math.abs(stride) > legLength * 0.4 ? front[key] : mid(key);
   const lean = (a: Vector3, b: Vector3) =>
     (Math.atan2(b.z - a.z, b.y - a.y) * 180) / Math.PI;
-  const { shin, thigh } = legLengths({ left } as Joints);
+  const [hip, knee] = [at("hip"), at("knee")];
   return {
-    shin: lean(ankle, knee),
-    trunk: lean(hip, shoulder),
+    shin: lean(at("ankle"), knee),
+    trunk: lean(mid("hip"), mid("shoulder")),
     thigh: (Math.atan2(hip.y - knee.y, knee.z - hip.z) * 180) / Math.PI,
-    kneePastToe: (knee.z - toe.z) / (shin + thigh),
+    kneePastToe: (knee.z - at("toe").z) / legLength,
   };
 }

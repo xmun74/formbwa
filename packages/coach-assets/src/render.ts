@@ -16,15 +16,19 @@ export const renderCombo = (
     opts.blender,
     [
       "--background",
+      // 스크립트가 실패하면 Blender도 실패로 끝나게 한다
+      "--python-exit-code",
+      "1",
       "--python",
       opts.script,
       "--",
       combo.rig,
-      combo.clip,
+      combo.clip.path,
       outPath,
     ],
     { stdio: "inherit" },
   );
+  if (r.error) throw r.error;
   if (r.status !== 0) {
     throw new Error(
       `렌더 실패(${combo.characterId}-${combo.exerciseId}): status ${r.status}`,

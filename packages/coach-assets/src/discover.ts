@@ -1,7 +1,6 @@
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { buildCombos } from "./combos";
-import type { Combo } from "./types";
+import type { ClipSource } from "./types";
 
 /** `characters/{id}/{id}.fbx` → rig 목록. */
 export const discoverRigs = (
@@ -18,18 +17,12 @@ export const discoverRigs = (
 };
 
 /** `motions/{exerciseId}.fbx` → clip 목록. */
-export const discoverClips = (
-  motionsDir: string,
-): { id: string; path: string }[] => {
+export const discoverClips = (motionsDir: string): ClipSource[] => {
   if (!existsSync(motionsDir)) return [];
   return readdirSync(motionsDir)
     .filter((f) => f.endsWith(".fbx"))
-    .map((f) => ({ id: path.basename(f, ".fbx"), path: path.join(motionsDir, f) }));
+    .map((f) => ({
+      id: path.basename(f, ".fbx"),
+      path: path.join(motionsDir, f),
+    }));
 };
-
-/** 자산 폴더 스캔 → 전체 조합(rig × clip). */
-export const discoverCombos = (
-  charactersDir: string,
-  motionsDir: string,
-): Combo[] =>
-  buildCombos(discoverRigs(charactersDir), discoverClips(motionsDir));

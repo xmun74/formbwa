@@ -16,7 +16,7 @@ import { ExerciseCard } from "./ExerciseCard";
 /**
  * `/routine` 운동 목록 (PRD §4-2) — 부위별 종목 그리드. (구 `/exercises`, 추후 루틴 빌더)
  * 종목을 고르면 우하단 플로팅 버튼이 "{종목}로 시작하기"로 바뀌고 `/start`로 이동.
- * 지금은 스쿼트만 선택 가능.
+ * 판정 설정이 있는 종목만 선택 가능.
  */
 export function ExerciseListView() {
   const [selectedId, setSelectedId] = useState(DEFAULT_EXERCISE.id);

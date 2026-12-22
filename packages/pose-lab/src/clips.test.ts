@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { getExercise } from "@repo/core";
-import { CASES, listClips, timeline } from "./clips";
+import { EXERCISES, type ExerciseId } from "@repo/core";
+import { listClips, timeline } from "./clips";
+import { MOTIONS } from "./motions";
 
-describe("가상 촬영 목록", () => {
-  const clips = listClips();
+const ids = Object.keys(EXERCISES) as ExerciseId[];
+
+describe.each(ids)("가상 촬영 목록: %s", (exerciseId) => {
+  const clips = listClips(exerciseId);
 
   it("id가 겹치지 않는다", () => {
     expect(new Set(clips.map((c) => c.id)).size).toBe(clips.length);
@@ -17,13 +20,17 @@ describe("가상 촬영 목록", () => {
     );
   });
 
-  it("정답은 스쿼트 설정에 있는 결함만 쓴다", () => {
-    const known = getExercise("squat")!.faults.map((f) => f.id);
-    for (const { expected } of Object.values(CASES)) {
-      expect(known).toEqual(expect.arrayContaining(expected ?? []));
-    }
+  it("모든 결함을 한 번 이상 찍고, 설정에 없는 결함은 쓰지 않는다", () => {
+    const expected = Object.values(MOTIONS[exerciseId].cases).flatMap(
+      (c) => c.expected ?? [],
+    );
+    expect([...new Set(expected)].sort()).toEqual(
+      EXERCISES[exerciseId].faults.map((f) => f.id).sort(),
+    );
   });
+});
 
+describe("timeline", () => {
   it("서기에서 시작해 끝까지 내려갔다가 서기로 끝난다", () => {
     const ks = timeline({ down: 2, up: 1 }).map((f) => f.k);
     expect(ks[0]).toBe(0);

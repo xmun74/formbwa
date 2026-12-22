@@ -6,7 +6,7 @@
  * 지금은 매니페스트가 없어 폴백만 돌고, mp3를 드롭하면 자동으로 mp3 재생으로 전환된다.
  */
 import { cancelSpeech, speak } from "@/shared/lib/speech";
-import { loadManifest } from "./manifest";
+import { findClips, loadManifest } from "./manifest";
 
 let audioEl: HTMLAudioElement | null = null;
 
@@ -32,6 +32,8 @@ const isBusy = (): boolean => {
 
 export interface PlayClipArgs {
   coachId: string;
+  /** 자세 설명과 교정 대사는 운동마다 다르다 */
+  exerciseId: string;
   /** 판정 이벤트 키 (매니페스트 조회) */
   clipKey: string;
   /** 폴백용 텍스트 — mp3가 없으면 Web Speech로 이걸 읽는다 */
@@ -41,13 +43,16 @@ export interface PlayClipArgs {
 /** 코치 대사 재생. mp3 우선, 없으면 Web Speech 폴백. 재생 중이면 스킵(겹침 방지). */
 export const playClip = async ({
   coachId,
+  exerciseId,
   clipKey,
   text,
 }: PlayClipArgs): Promise<void> => {
   // 이전 음성이 아직 재생 중이면 새 음성은 스킵 (겹침 방지 — 안 끊고 흘려보냄)
   if (isBusy()) return;
   const manifest = await loadManifest(coachId);
-  const file = pickFile(manifest?.clips[clipKey]);
+  const file = pickFile(
+    manifest ? findClips(manifest, exerciseId, clipKey) : undefined,
+  );
 
   if (file) {
     const el = getAudio();

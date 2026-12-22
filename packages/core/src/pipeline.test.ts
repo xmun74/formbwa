@@ -20,13 +20,15 @@ function buildFrame(kneeAngleDeg: number, timestampMs: number): PoseFrame {
     z: 0,
     visibility: 0,
   }));
-  const put = (i: number, p: { x: number; y: number }) => {
-    lm[i] = { x: p.x, y: p.y, z: 0, visibility: 1 };
+  // 완전한 옆모습이라 반대쪽 다리는 같은 자리에 가려져 있다
+  const put = (left: number, right: number, p: { x: number; y: number }) => {
+    lm[left] = { ...p, z: 0, visibility: 1 };
+    lm[right] = { ...p, z: 0, visibility: 0 };
   };
-  put(LM.LEFT_SHOULDER, shoulder);
-  put(LM.LEFT_HIP, hip);
-  put(LM.LEFT_KNEE, knee);
-  put(LM.LEFT_ANKLE, ankle);
+  put(LM.LEFT_SHOULDER, LM.RIGHT_SHOULDER, shoulder);
+  put(LM.LEFT_HIP, LM.RIGHT_HIP, hip);
+  put(LM.LEFT_KNEE, LM.RIGHT_KNEE, knee);
+  put(LM.LEFT_ANKLE, LM.RIGHT_ANKLE, ankle);
   return { landmarks: lm, timestampMs };
 }
 

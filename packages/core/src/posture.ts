@@ -10,7 +10,14 @@
  * 옆에서 찍어서 판정하지 않는다.
  */
 import type { PostureDef } from "./exercise";
-import { LM, type Body, type Joint, type PoseFrame } from "./types";
+import {
+  LM,
+  type Body,
+  type BodyPoint,
+  type Joint,
+  type JointPoints,
+  type PoseFrame,
+} from "./types";
 
 const BODY_JOINTS: Record<Joint, readonly [left: number, right: number]> = {
   shoulder: [LM.LEFT_SHOULDER, LM.RIGHT_SHOULDER],
@@ -67,25 +74,28 @@ function estimateYaw(frame: PoseFrame, points: Body["points"]): number {
 /** 프레임 → 좌우 가운데 점과 몸의 방향 */
 export function readBody(frame: PoseFrame): Body {
   const aspectRatio = frame.aspectRatio ?? 1;
-  const points = Object.fromEntries(
-    Object.entries(BODY_JOINTS).map(([joint, [l, r]]) => {
-      const a = frame.landmarks[l]!;
-      const b = frame.landmarks[r]!;
-      return [
-        joint,
-        { x: ((a.x + b.x) / 2) * aspectRatio, y: (a.y + b.y) / 2 },
-      ];
-    }),
-  ) as Body["points"];
-  const yaw = estimateYaw(frame, points);
-  const across = (joint: Joint) => {
-    const [l, r] = BODY_JOINTS[joint];
-    return (frame.landmarks[l]!.x - frame.landmarks[r]!.x) * aspectRatio;
+  const read = (pick: (l: number, r: number) => { x: number; y: number }) =>
+    Object.fromEntries(
+      Object.entries(BODY_JOINTS).map(([joint, [l, r]]) => {
+        const { x, y } = pick(l, r);
+        return [joint, { x: x * aspectRatio, y }];
+      }),
+    ) as JointPoints;
+  const lm = frame.landmarks;
+  const sides = {
+    left: read((l) => lm[l]!),
+    right: read((_, r) => lm[r]!),
   };
+  const points = read((l, r) => ({
+    x: (lm[l]!.x + lm[r]!.x) / 2,
+    y: (lm[l]!.y + lm[r]!.y) / 2,
+  }));
+  const yaw = estimateYaw(frame, points);
+  const across = (joint: Joint) => sides.left[joint].x - sides.right[joint].x;
   // 두 발목의 가로 간격에서 골반 너비로 설명되는 만큼을 빼면 앞뒤 간격이 남는다
   const stride =
     Math.abs(across("ankle") - across("hip") * STANCE_WIDTH) / sinYaw(yaw);
-  return { points, yaw, stride };
+  return { points, sides, yaw, stride };
 }
 
 /** 서 있을 때의 몸 — 방향과 크기의 기준 */
@@ -104,20 +114,37 @@ export function standingBody(frames: Body[]): StandingBody {
   };
 }
 
+/** 두 발목 중 앞에 있는 쪽. 골반 너비만큼 벌어져 보이는 것은 뺀다 */
+function frontSide({ sides }: Body, { forwardScale }: StandingBody) {
+  const across = (joint: Joint) => sides.left[joint].x - sides.right[joint].x;
+  return (across("ankle") - across("hip")) * forwardScale > 0
+    ? "left"
+    : "right";
+}
+
 /** 자세 값 하나를 잰다 */
 export function measurePosture(
   def: PostureDef,
   body: Body,
   standing: StandingBody,
 ): number {
-  const forward = (from: Joint, to: Joint) =>
-    (body.points[to].x - body.points[from].x) * standing.forwardScale;
-  const up = (from: Joint, to: Joint) =>
-    body.points[from].y - body.points[to].y;
-  const lean = ([from, to]: readonly [Joint, Joint]) =>
+  const front = frontSide(body, standing);
+  const back = front === "left" ? "right" : "left";
+  const at = (point: BodyPoint) => {
+    const [leg, joint] = point.split(".") as ["front" | "back", Joint?];
+    return joint
+      ? body.sides[leg === "front" ? front : back][joint]
+      : body.points[point as Joint];
+  };
+  const forward = (from: BodyPoint, to: BodyPoint) =>
+    (at(to).x - at(from).x) * standing.forwardScale;
+  const up = (from: BodyPoint, to: BodyPoint) => at(from).y - at(to).y;
+  const lean = ([from, to]: readonly [BodyPoint, BodyPoint]) =>
     toDeg(Math.atan2(forward(from, to), up(from, to)));
 
   switch (def.kind) {
+    case "lean":
+      return lean([def.from, def.to]);
     case "leanDifference":
       return lean(def.segment) - lean(def.reference);
     case "elevation":

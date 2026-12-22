@@ -1,4 +1,4 @@
-import type { Combo } from "./types";
+import type { ClipSource, Combo } from "./types";
 
 /** 조합 산출물(mp4) 파일명 규약. */
 export const videoName = (characterId: string, exerciseId: string): string =>
@@ -10,13 +10,13 @@ export const videoName = (characterId: string, exerciseId: string): string =>
  */
 export const buildCombos = (
   rigs: { id: string; path: string }[],
-  clips: { id: string; path: string }[],
+  clips: ClipSource[],
 ): Combo[] =>
   rigs.flatMap((rig) =>
     clips.map((clip) => ({
       characterId: rig.id,
       exerciseId: clip.id,
       rig: rig.path,
-      clip: clip.path,
+      clip,
     })),
   );

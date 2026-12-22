@@ -213,7 +213,7 @@ exports[`fixture 회귀 하네스 > 'squat-tempo_too_fast.json' > 판정 이벤�
     "type": "rep_counted",
   },
   {
-    "confidence": 0.5627775955685326,
+    "confidence": 1,
     "repIndex": 1,
     "type": "tempo_too_fast",
   },
@@ -223,7 +223,7 @@ exports[`fixture 회귀 하네스 > 'squat-tempo_too_fast.json' > 판정 이벤�
     "type": "rep_counted",
   },
   {
-    "confidence": 0.926669037554193,
+    "confidence": 0.9873144898304407,
     "repIndex": 2,
     "type": "tempo_too_fast",
   },
@@ -233,7 +233,7 @@ exports[`fixture 회귀 하네스 > 'squat-tempo_too_fast.json' > 판정 이벤�
     "type": "rep_counted",
   },
   {
-    "confidence": 0.6494291196591371,
+    "confidence": 0.7704719353228051,
     "repIndex": 3,
     "type": "tempo_too_fast",
   },

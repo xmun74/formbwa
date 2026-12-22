@@ -42,6 +42,12 @@ export const LM = {
 /** 좌우 구분 없는 관절 이름 */
 export type LegJoint = "shoulder" | "hip" | "knee" | "ankle";
 export type Joint = LegJoint | "heel" | "toe";
+/** 몸에서 재는 지점. 관절 이름만 쓰면 좌우의 가운데, 두 발을 앞뒤로 벌리는 운동은 앞뒤 다리를 나눠 쓴다 */
+export type BodyPoint = Joint | `front.${Joint}` | `back.${Joint}`;
+
+export type Side = "left" | "right";
+/** 화면 비율을 보정한 관절 위치 */
+export type JointPoints = Record<Joint, { x: number; y: number }>;
 
 /** 한쪽 다리. 좌표는 화면 비율을 보정한 값 */
 export interface Leg {
@@ -52,9 +58,11 @@ export interface Leg {
   visible: boolean;
 }
 
-/** 좌우 관절의 가운데 점으로 본 몸 전체. 좌표는 화면 비율을 보정한 값 */
+/** 몸 전체. 좌표는 화면 비율을 보정한 값 */
 export interface Body {
-  points: Record<Joint, { x: number; y: number }>;
+  /** 좌우 관절의 가운데 점 */
+  points: JointPoints;
+  sides: Record<Side, JointPoints>;
   /** 카메라를 정면으로 보면 0°, 완전히 옆으로 서면 90° */
   yaw: number;
   /** 두 발목이 앞뒤로 벌어진 거리 (`points`와 같은 단위) */
@@ -66,7 +74,7 @@ export interface PoseFeatures {
   /** 횟수를 세는 각도 (운동 설정의 `rep.joints`) */
   angle: number;
   /** 각도를 잰 쪽 (가시성 높은 쪽) */
-  side: "left" | "right";
+  side: Side;
   /** 양쪽 다리 — 정말 그 운동의 동작이었는지 확인하는 데 쓴다 */
   legs: { left: Leg; right: Leg };
   /** 몸 전체 — 자세를 판정하는 데 쓴다 */
