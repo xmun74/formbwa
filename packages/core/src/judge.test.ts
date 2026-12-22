@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { defaultJudgeConfig, judgeRep } from "./judge";
 import type { JudgeEventType, RepMetric } from "./types";
 
-const cfg = defaultJudgeConfig(172); // depthTarget 107, lean 45, kot 0.5, fast 350, grace 2
+const cfg = defaultJudgeConfig(172); // depthTarget 107, lean 53, kot 0.75, fast 350, grace 2
 
 function makeRep(over: Partial<RepMetric> = {}): RepMetric {
   return {
@@ -35,6 +35,14 @@ describe("judgeRep", () => {
 
   it("무릎 전방 이탈을 잡는다", () => {
     expect(types(makeRep({ maxKneeOverToe: 0.9 }))).toContain("knee_over_toe");
+  });
+
+  it("정상 스쿼트 범위의 상체 기울기·무릎 위치는 지적하지 않는다", () => {
+    // 화면 비율을 보정한 정상 촬영본의 최댓값(상체 31°, 무릎 0.71) 수준
+    expect(types(makeRep({ maxTorsoLean: 35, maxKneeOverToe: 0.71 }))).toEqual([
+      "rep_counted",
+      "good_rep",
+    ]);
   });
 
   it("반동 급강하(빠른 템포)를 잡는다", () => {

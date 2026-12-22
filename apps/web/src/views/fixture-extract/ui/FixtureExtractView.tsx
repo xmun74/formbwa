@@ -148,7 +148,11 @@ export function FixtureExtractView() {
               z: p.z,
               visibility: p.visibility ?? 1,
             }));
-            frames.push({ landmarks, timestampMs: Math.round(mt * 1000) });
+            frames.push({
+              landmarks,
+              timestampMs: Math.round(mt * 1000),
+              aspectRatio: video.videoWidth / video.videoHeight,
+            });
             drawOverlay(canvas, video, landmarks);
           }
         } catch {

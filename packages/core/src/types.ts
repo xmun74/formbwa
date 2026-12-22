@@ -14,6 +14,11 @@ export interface PoseFrame {
   /** MediaPipe Pose 33개 랜드마크 */
   landmarks: Landmark[];
   timestampMs: number;
+  /**
+   * 원본 영상의 가로/세로 비율 (예: 640×480 → 1.333). x·y가 각각 0~1로 정규화돼 있어
+   * 이 값이 없으면 화면 비율에 따라 각도가 달라진다. 없으면 1(보정 없음)로 본다.
+   */
+  aspectRatio?: number;
 }
 
 /** MediaPipe Pose(BlazePose 33) 랜드마크 인덱스 — 스쿼트에 쓰는 것만 */
