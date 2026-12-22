@@ -45,7 +45,7 @@ interface WorkoutState {
 
   setNickname: (v: string) => void;
   setCoach: (c: WorkoutCoach) => void;
-  setExercise: (name: string) => void;
+  setExercise: (exercise: { id: string; name: string }) => void;
   setStandingKneeAngle: (deg: number) => void;
   setResult: (r: SetResult) => void;
   /** 다음 세트로 (setNo 증가). 세트 자동 진행에서 호출 */
@@ -90,7 +90,8 @@ export const useWorkoutStore = create<WorkoutState>()(
 
       setNickname: (v) => set({ nickname: v }),
       setCoach: (c) => set({ coach: c }),
-      setExercise: (name) => set({ exerciseName: name }),
+      setExercise: ({ id, name }) =>
+        set({ exerciseId: id, exerciseName: name }),
       setStandingKneeAngle: (deg) => set({ standingKneeAngle: deg }),
       setResult: (r) => set({ result: r }),
       nextSet: () => set((s) => ({ setNo: s.setNo + 1 })),
