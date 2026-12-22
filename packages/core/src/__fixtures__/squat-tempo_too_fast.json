@@ -3,7 +3,7 @@
   "exerciseId": "squat",
   "note": "불량 스쿼트 (너무 빠른 속도)",
   "expect": {
-    "mustInclude": ["tempo_too_fast"],
+    "everyRep": ["tempo_too_fast"],
     "mustExclude": ["back_bent", "knee_over_toe", "knee_shallow"]
   },
   "baseline": 179,

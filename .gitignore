@@ -47,3 +47,7 @@ __pycache__/
 
 # 3D 실험 에셋 (Mixamo/Meshy 원본)
 /3d-assets
+
+# 가상 촬영 (내려받은 사람 모델, 확인용 화면)
+/packages/pose-lab/.cache
+/packages/pose-lab/out

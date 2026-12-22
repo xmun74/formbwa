@@ -27,7 +27,13 @@ const MIN_YAW = 30;
 const SHOULDER_WIDTH = 0.7;
 const HIP_WIDTH = 0.4;
 
+/** 골반 너비 대비 발 간격. 스쿼트는 어깨너비로 선다 */
+const STANCE_WIDTH = 1.4;
+
 const toDeg = (rad: number) => (rad * 180) / Math.PI;
+
+const sinYaw = (yaw: number) =>
+  Math.sin((Math.max(yaw, MIN_YAW) * Math.PI) / 180);
 
 export function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
@@ -71,7 +77,15 @@ export function readBody(frame: PoseFrame): Body {
       ];
     }),
   ) as Body["points"];
-  return { points, yaw: estimateYaw(frame, points) };
+  const yaw = estimateYaw(frame, points);
+  const across = (joint: Joint) => {
+    const [l, r] = BODY_JOINTS[joint];
+    return (frame.landmarks[l]!.x - frame.landmarks[r]!.x) * aspectRatio;
+  };
+  // 두 발목의 가로 간격에서 골반 너비로 설명되는 만큼을 빼면 앞뒤 간격이 남는다
+  const stride =
+    Math.abs(across("ankle") - across("hip") * STANCE_WIDTH) / sinYaw(yaw);
+  return { points, yaw, stride };
 }
 
 /** 서 있을 때의 몸 — 방향과 크기의 기준 */
@@ -85,8 +99,7 @@ export function standingBody(frames: Body[]): StandingBody {
   const yaw = median(frames.map((b) => b.yaw));
   const footX = median(frames.map((b) => b.points.toe.x - b.points.heel.x));
   return {
-    forwardScale:
-      (footX < 0 ? -1 : 1) / Math.sin((Math.max(yaw, MIN_YAW) * Math.PI) / 180),
+    forwardScale: (footX < 0 ? -1 : 1) / sinYaw(yaw),
     legLength: median(frames.map((b) => b.points.ankle.y - b.points.hip.y)),
   };
 }

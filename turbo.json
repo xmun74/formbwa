@@ -2,7 +2,13 @@
   "$schema": "https://turborepo.dev/schema.json",
   "ui": "tui",
   "globalEnv": ["NODE_ENV", "NAVER_SITE_VERIFICATION", "NEXT_PUBLIC_GA_ID"],
-  "globalPassThroughEnv": ["PORT", "TYPECAST_API_KEY", "COACH", "FORCE"],
+  "globalPassThroughEnv": [
+    "PORT",
+    "TYPECAST_API_KEY",
+    "COACH",
+    "FORCE",
+    "CHROME_PATH"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

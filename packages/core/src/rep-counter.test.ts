@@ -27,6 +27,7 @@ function feat(kneeAngle: number): PoseFeatures {
       toe: at(0.6, 0.92),
     },
     yaw: 90,
+    stride: 0,
   };
   return {
     angle: kneeAngle,
@@ -71,13 +72,18 @@ describe("RepCounter", () => {
     expect(counter.repCount).toBe(0);
   });
 
-  it("하강 시간과 최저점을 기록한다", () => {
-    const counter = newCounter();
-    const reps = run(counter, [172, 140, 110, 95, 130, 172]);
-    const rep = reps[0]!;
-    // 172(t0)에서 하강 시작은 140(t=30)일 때, 최저 95는 t=90 → descent 60ms
-    expect(rep.descentMs).toBe(60);
-    expect(rep.ascentMs).toBeGreaterThan(0);
+  it("골반이 내려가는 구간의 가운데를 지나는 시간을 기록한다", () => {
+    // 같은 자세를 두 배 천천히 하면 하강 시간도 두 배
+    const angles = [172, 160, 140, 120, 100, 90, 90, 120, 150, 172];
+    const descent = (step: number) => {
+      const counter = newCounter();
+      return angles
+        .map((a, i) => counter.update(feat(a), i * step))
+        .find((rep) => rep !== null)!.descentMs;
+    };
+    expect(descent(50)).toBeGreaterThan(80);
+    expect(descent(50)).toBeLessThan(200);
+    expect(descent(100)).toBeCloseTo(descent(50) * 2);
   });
 
   it("자세는 가장 낮을 때의 값으로 재고, 한 프레임이 튀어도 흔들리지 않는다", () => {
