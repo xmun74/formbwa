@@ -1,10 +1,11 @@
 {
   "name": "squat-tempo_too_fast",
+  "exerciseId": "squat",
   "note": "불량 스쿼트 (너무 빠른 속도)",
   "expect": {
     "mustInclude": ["tempo_too_fast"]
   },
-  "standingKneeAngle": 179,
+  "baseline": 179,
   "sourceFile": "squat-tempo_too_fast.mov",
   "capturedFps": 20,
   "frameCount": 53,

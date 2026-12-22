@@ -1,5 +1,6 @@
 {
   "name": "squat-good",
+  "exerciseId": "squat",
   "note": "정상 스쿼트 7회 (측면)",
   "expect": {
     "repCount": 7,
@@ -10,7 +11,7 @@
       "tempo_too_fast"
     ]
   },
-  "standingKneeAngle": 177,
+  "baseline": 177,
   "sourceFile": "squat-good.mov",
   "capturedFps": 20,
   "frameCount": 384,

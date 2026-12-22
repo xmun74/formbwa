@@ -1,6 +1,6 @@
 # 판정 회귀 fixture (TRD-FE §5.4)
 
-`runSquatPipeline`에 넣을 랜드마크 시퀀스. 스냅샷 테스트(`pipeline.test.ts`)가 이걸 돌려
+`runPipeline`에 넣을 랜드마크 시퀀스. 스냅샷 테스트(`pipeline.test.ts`)가 이걸 돌려
 기대 이벤트를 고정하므로, 판정 튜닝 시 **회귀(의도치 않은 변화)를 잡는다.**
 
 ## 형식
@@ -8,7 +8,8 @@
 ```jsonc
 {
   "name": "설명",
-  "standingKneeAngle": 172,   // (선택) 캘리브 기립각. 없으면 프레임에서 추정
+  "exerciseId": "squat",      // 판정할 운동 (src/exercises)
+  "baseline": 172,            // (선택) 시작 자세 기준값(캘리브 결과). 없으면 프레임에서 추정
   "expect": {                 // (선택) 이 fixture가 만족해야 할 판정 기대
     "repCount": 3,            //   세어야 할 rep 수
     "mustInclude": ["knee_over_toe"],  // 반드시 나와야 할 이벤트(결함 fixture)

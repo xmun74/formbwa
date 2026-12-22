@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { standingAngleFromSamples, type PoseFeatures } from "@repo/core";
-import { useWorkoutStore } from "@/entities/workout";
+import { baselineFromSamples, type PoseFeatures } from "@repo/core";
+import { useExerciseConfig, useWorkoutStore } from "@/entities/workout";
 import { useCameraPose } from "@/shared/lib/pose";
 import { ExitGuard } from "@/shared/ui/exit-guard";
 
@@ -10,20 +10,26 @@ const CALIB_MS = 3000;
 const MIN_SAMPLES = 5;
 
 /**
- * 캘리브레이션 (F1-5) — 3초간 기립 무릎 각도를 모아 중앙값을 기준값으로 저장.
+ * 캘리브레이션 (F1-5) — 3초간 시작 자세의 측정값을 모아 상위 백분위를 기준값으로 저장.
  * 카메라는 돌지만 화면엔 링만 보인다(비디오는 숨김, 판독용). 완료/건너뛰기 → /workout.
  * 측정이 충분치 않으면(카메라 거부 등) 저장하지 않고 넘어간다 → /workout이 기본값 사용.
  */
 export function CalibrationStage({ onNext }: { onNext: () => void }) {
-  const setStanding = useWorkoutStore((s) => s.setStandingKneeAngle);
+  const exercise = useExerciseConfig();
+  const metric = exercise.rep.metric;
+  const setBaseline = useWorkoutStore((s) => s.setBaseline);
   const samplesRef = useRef<number[]>([]);
   const doneRef = useRef(false);
   const [progress, setProgress] = useState(0);
 
-  const onFeatures = useCallback((f: PoseFeatures) => {
-    samplesRef.current.push(f.kneeAngle);
-  }, []);
-  const { videoRef } = useCameraPose({ onFeatures });
+  const onFeatures = useCallback(
+    (f: PoseFeatures) => {
+      const value = f.metrics[metric];
+      if (value !== undefined) samplesRef.current.push(value);
+    },
+    [metric],
+  );
+  const { videoRef } = useCameraPose({ exercise, onFeatures });
 
   const finish = useCallback(() => {
     if (doneRef.current) return;
@@ -32,22 +38,22 @@ export function CalibrationStage({ onNext }: { onNext: () => void }) {
     if (s.length >= MIN_SAMPLES) {
       // 서있음(다리 가장 편 상태)이라 상위 백분위를 기준각으로 — 중앙값은 초반·흔들림에 눌려
       // 저측정→깊이 오탐을 유발. fixture 추정과 같은 함수 공유(§5.3).
-      const standing = standingAngleFromSamples(s);
+      const baseline = baselineFromSamples(exercise, s);
       // [depth-debug] 임시(dev 전용): 캘리브 기립각 분포. median≪p90이면 예전 중앙값 저측정 근거.
       if (process.env.NODE_ENV !== "production") {
         const sorted = [...s].sort((a, b) => a - b);
         console.log("[depth-debug] calib", {
           samples: sorted.length,
-          stored: Math.round(standing),
+          stored: Math.round(baseline),
           median: Math.round(sorted[Math.floor(sorted.length / 2)]!),
           min: Math.round(sorted[0]!),
           max: Math.round(sorted[sorted.length - 1]!),
         });
       }
-      setStanding(standing);
+      setBaseline(baseline);
     }
     onNext();
-  }, [setStanding, onNext]);
+  }, [exercise, setBaseline, onNext]);
 
   // 3초 진행 + 자동 완료
   useEffect(() => {

@@ -121,9 +121,12 @@ apps/web/
 
 ```
 core/
-├── angle.ts       # 3관절 각도 계산 (atan2), 좌표 정규화
-├── squat-fsm.ts   # 상태머신: STANDING → DESCENDING → BOTTOM → ASCENDING → (count++)
-├── judge.ts       # 프레임별 판정 → JudgeEvent 발행
+├── exercise.ts    # 운동 설정 형식 (측정값·반복 기준·결함 규칙)
+├── exercises/     # 운동별 설정 — 새 운동은 여기에 추가
+├── angle.ts       # 화면 비율 보정, 설정에 선언된 측정값 계산
+├── rep-counter.ts # 상태머신: READY → DESCENDING → BOTTOM → ASCENDING → (count++)
+├── motion-guard.ts # 센 동작이 정말 그 운동이었는지 확인 (다리 들기·춤 제외)
+├── judge.ts       # 1회 → 설정의 결함 규칙으로 판정 → JudgeEvent 발행
 ├── coach.ts       # JudgeEvent → 캐릭터별 멘트 키 선택 (쿨다운·우선순위)
 └── types.ts       # RepMetric 등 — BE와 공유되는 타입의 원본
 ```
@@ -136,15 +139,11 @@ core/
 interface PoseFrame {
   landmarks: { x: number; y: number; z: number; visibility: number }[]; // 33개
   timestampMs: number;
+  aspectRatio?: number; // 원본 가로/세로
 }
 
-type JudgeEventType =
-  | "rep_counted"
-  | "knee_shallow" // 깊이 부족
-  | "back_bent" // 허리 굽음
-  | "knee_over_toe" // 무릎 전방 이탈
-  | "good_rep"
-  | "tempo_too_fast";
+// "rep_counted" | "good_rep" | 운동 설정에 선언된 결함 id (예: "knee_shallow")
+type JudgeEventType = string;
 
 interface JudgeEvent {
   type: JudgeEventType;

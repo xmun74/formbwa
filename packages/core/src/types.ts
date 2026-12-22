@@ -21,7 +21,7 @@ export interface PoseFrame {
   aspectRatio?: number;
 }
 
-/** MediaPipe Pose(BlazePose 33) 랜드마크 인덱스 — 스쿼트에 쓰는 것만 */
+/** MediaPipe Pose(BlazePose 33) 랜드마크 인덱스 — 판정에 쓰는 것만 */
 export const LM = {
   LEFT_SHOULDER: 11,
   RIGHT_SHOULDER: 12,
@@ -33,6 +33,9 @@ export const LM = {
   RIGHT_ANKLE: 28,
 } as const;
 
+/** 좌우 구분 없는 관절 이름. 어느 쪽을 쓸지는 프레임마다 더 잘 보이는 쪽으로 정한다 */
+export type Joint = "shoulder" | "hip" | "knee" | "ankle";
+
 /** 한쪽 다리. 좌표는 화면 비율을 보정한 값 */
 export interface Leg {
   hip: { x: number; y: number };
@@ -42,40 +45,30 @@ export interface Leg {
   visible: boolean;
 }
 
-/** 한 프레임에서 뽑은 스쿼트 판정용 특징값 */
+/** 한 프레임에서 뽑은 판정용 측정값 */
 export interface PoseFeatures {
-  /** 무릎 각도(엉덩이–무릎–발목), 도. 펴짐 ~180, 깊은 스쿼트 ~90 이하 */
-  kneeAngle: number;
-  /** 상체 기울기(수직 대비), 도. 곧게 서면 ~0, 앞으로 굽을수록 커짐 */
-  torsoLean: number;
-  /** 무릎이 발끝을 넘는 정도 — |무릎.x − 발목.x| / 정강이 길이 (정규화) */
-  kneeOverToe: number;
+  /** 운동 설정의 `metrics` 이름 → 값 */
+  metrics: Record<string, number>;
   /** 판정에 쓴 쪽 (가시성 높은 쪽) */
   side: "left" | "right";
-  /** 양쪽 다리 — 정말 스쿼트 동작이었는지 확인하는 데 쓴다 */
+  /** 양쪽 다리 — 정말 그 운동의 동작이었는지 확인하는 데 쓴다 */
   legs: { left: Leg; right: Leg };
 }
 
 /** 한 회(rep) 동안 누적된 지표 — 판정 입력 */
 export interface RepMetric {
   repIndex: number;
-  /** 최저점 무릎 각도 (깊이) */
-  minKneeAngle: number;
-  /** 회 중 최대 상체 기울기 */
-  maxTorsoLean: number;
-  /** 회 중 최대 무릎-발끝 이탈 */
-  maxKneeOverToe: number;
+  /** 회 중 측정값별 최솟값·최댓값 */
+  min: Record<string, number>;
+  max: Record<string, number>;
+  /** 시작 → 최저점 */
   descentMs: number;
+  /** 최저점 → 완료 */
   ascentMs: number;
 }
 
-export type JudgeEventType =
-  | "rep_counted"
-  | "knee_shallow" // 깊이 부족
-  | "back_bent" // 허리 굽음
-  | "knee_over_toe" // 무릎 전방 이탈
-  | "good_rep"
-  | "tempo_too_fast";
+/** `rep_counted`, `good_rep`, 또는 운동 설정에 선언된 결함 id */
+export type JudgeEventType = string;
 
 export interface JudgeEvent {
   type: JudgeEventType;

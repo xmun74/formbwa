@@ -1,10 +1,11 @@
 {
   "name": "squat-knee_over_toe",
+  "exerciseId": "squat",
   "note": "불량 스쿼트 (무릎이 발끝보다 앞으로 쏠림)",
   "expect": {
     "mustInclude": ["knee_over_toe"]
   },
-  "standingKneeAngle": 179,
+  "baseline": 179,
   "sourceFile": "squat-knee_over_toe.mov",
   "capturedFps": 20,
   "frameCount": 173,

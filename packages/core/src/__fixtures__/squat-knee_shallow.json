@@ -1,10 +1,11 @@
 {
   "name": "squat-knee_shallow",
+  "exerciseId": "squat",
   "note": "불량 스쿼트 2회 (무릎 깊이 부족)",
   "expect": {
     "mustInclude": ["knee_shallow"]
   },
-  "standingKneeAngle": 178,
+  "baseline": 178,
   "sourceFile": "squat-knee_shallow.mov",
   "capturedFps": 20,
   "frameCount": 81,

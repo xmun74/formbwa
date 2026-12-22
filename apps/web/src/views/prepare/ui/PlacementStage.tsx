@@ -6,6 +6,7 @@ import {
   type PoseFeatures,
   type PoseFrame,
 } from "@repo/core";
+import { useExerciseConfig } from "@/entities/workout";
 import { useCameraPose } from "@/shared/lib/pose";
 import { ExitGuard } from "@/shared/ui/exit-guard";
 import { DARK_STRIPE } from "../model/prepare";
@@ -22,6 +23,7 @@ const STATUS_TEXT = {
 const HOLD_MS = 2000;
 
 export function PlacementStage({ onNext }: { onNext: () => void }) {
+  const exercise = useExerciseConfig();
   const [ready, setReady] = useState(false);
   const [progress, setProgress] = useState(0);
   const onNextRef = useRef(onNext);
@@ -34,7 +36,10 @@ export function PlacementStage({ onNext }: { onNext: () => void }) {
     },
     [],
   );
-  const { videoRef, canvasRef, status } = useCameraPose({ onFeatures });
+  const { videoRef, canvasRef, status } = useCameraPose({
+    exercise,
+    onFeatures,
+  });
 
   // 전신이 잡힌 동안만 진행바를 채우고, 다 차면 자동 진행. 빠지면 리셋.
   useEffect(() => {

@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   extractFeatures,
   LM,
+  type ExerciseConfig,
   type PoseFeatures,
   type PoseFrame,
 } from "@repo/core";
@@ -17,6 +18,8 @@ import { disposePoseModel, preloadPoseModel } from "./poseModel";
 export type CameraStatus = "loading" | "ready" | "denied" | "error";
 
 interface UseCameraPoseOptions {
+  /** 어떤 측정값을 뽑을지 정하는 운동 설정 */
+  exercise: ExerciseConfig;
   /** 특징값이 나온 프레임마다 호출 (판정 파이프라인에 투입). 렌더 루프라 setState 남발 금지.
    *  원본 프레임도 함께 넘겨 배치 게이트(전신 여부) 등에 쓴다. */
   onFeatures?: (
@@ -83,13 +86,19 @@ function drawOverlay(
  * 매 추론마다 오버레이를 그리고 특징값을 `onFeatures`로 넘긴다.
  * 실제 검증은 웹캠 있는 환경에서.
  */
-export function useCameraPose({ onFeatures, fps = 20 }: UseCameraPoseOptions) {
+export function useCameraPose({
+  exercise,
+  onFeatures,
+  fps = 20,
+}: UseCameraPoseOptions) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<CameraStatus>("loading");
 
   const onFeaturesRef = useRef(onFeatures);
   onFeaturesRef.current = onFeatures;
+  const exerciseRef = useRef(exercise);
+  exerciseRef.current = exercise;
   const minInterval = 1000 / fps;
 
   // 새로고침·페이지 이탈 시 WebGL 컨텍스트 반환 — 누적 누수로 점점 느려지는 것 방지.
@@ -132,7 +141,7 @@ export function useCameraPose({ onFeatures, fps = 20 }: UseCameraPoseOptions) {
         // 카메라가 요청(640×480)과 다른 해상도를 줄 수 있어 실제 값으로 계산
         aspectRatio: video.videoWidth / video.videoHeight,
       };
-      const features = extractFeatures(frame);
+      const features = extractFeatures(frame, exerciseRef.current);
       if (features) onFeaturesRef.current?.(features, now, frame);
     };
 

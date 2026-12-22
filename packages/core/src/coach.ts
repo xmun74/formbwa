@@ -6,7 +6,7 @@
  * - precision 우선: confidence < minConfidence면 발화하지 않음(침묵이 오탐보다 낫다)
  * - 쿨다운: 마지막 발화 후 cooldownMs 안에는 침묵
  * - 동일 이벤트 연속 발화 금지: 직전과 같은 종류면 침묵(로봇 같은 반복 방지)
- * - 우선순위: back_bent > knee_over_toe > knee_shallow > tempo_too_fast > good_rep
+ * - 우선순위: judgeRep이 준 순서(=운동 설정의 결함 순서)에서 앞선 것 하나만
  */
 import type { CoachDecision, JudgeEvent, JudgeEventType } from "./types";
 
@@ -23,15 +23,6 @@ export const DEFAULT_COACH_CONFIG: CoachConfig = {
   suppressRepeat: true,
 };
 
-// 발화 우선순위 (앞일수록 먼저). rep_counted는 발화 대상 아님.
-const SPEAK_PRIORITY: JudgeEventType[] = [
-  "back_bent",
-  "knee_over_toe",
-  "knee_shallow",
-  "tempo_too_fast",
-  "good_rep",
-];
-
 export class Coach {
   private lastSpokenMs = Number.NEGATIVE_INFINITY;
   private lastType: JudgeEventType | null = null;
@@ -40,15 +31,9 @@ export class Coach {
 
   /** 한 회 판정 이벤트들 → 이번에 재생할 클립 키(또는 침묵). */
   decide(events: JudgeEvent[], nowMs: number): CoachDecision {
-    const speakable = events
-      .filter((e) => e.type !== "rep_counted")
-      .filter((e) => e.confidence >= this.cfg.minConfidence)
-      .sort(
-        (a, b) =>
-          SPEAK_PRIORITY.indexOf(a.type) - SPEAK_PRIORITY.indexOf(b.type),
-      );
-
-    const pick = speakable[0];
+    const pick = events.find(
+      (e) => e.type !== "rep_counted" && e.confidence >= this.cfg.minConfidence,
+    );
     if (!pick) return { clipKey: null }; // 발화할 게 없음(침묵)
     if (nowMs - this.lastSpokenMs < this.cfg.cooldownMs) {
       return { clipKey: null }; // 쿨다운

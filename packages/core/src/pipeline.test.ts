@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
-import {
-  estimateStandingAngle,
-  runSquatPipeline,
-  standingAngleFromSamples,
-} from "./pipeline";
+import { EXERCISES } from "./exercises";
+import { baselineFromSamples, estimateBaseline, runPipeline } from "./pipeline";
 import { LM, type Landmark, type PoseFrame } from "./types";
+
+const SQUAT = EXERCISES.squat;
 
 /** 무릎각(θ) → 왼쪽 다리 프레임. extractFeatures가 그 각도를 뽑도록 관절을 배치한다. */
 function buildFrame(kneeAngleDeg: number, timestampMs: number): PoseFrame {
@@ -35,24 +34,24 @@ function sequence(kneeAngles: number[]): PoseFrame[] {
   return kneeAngles.map((a, i) => buildFrame(a, i * 30));
 }
 
-describe("runSquatPipeline", () => {
+describe("runPipeline", () => {
   it("합성 스쿼트 3회를 3회로 센다", () => {
     const deep = [172, 150, 120, 95, 90, 110, 140, 172];
-    const events = runSquatPipeline(sequence([...deep, ...deep, ...deep]));
+    const events = runPipeline(SQUAT, sequence([...deep, ...deep, ...deep]));
     expect(events.filter((e) => e.type === "rep_counted")).toHaveLength(3);
   });
 
   it("기립각을 프레임에서 추정한다 (상위 백분위 ≈ 서있을 때)", () => {
     const deep = [172, 150, 120, 95, 90, 110, 140, 172];
-    expect(estimateStandingAngle(sequence([...deep, ...deep]))).toBeGreaterThan(
-      160,
-    );
+    expect(
+      estimateBaseline(SQUAT, sequence([...deep, ...deep])),
+    ).toBeGreaterThan(160);
   });
 });
 
-describe("standingAngleFromSamples", () => {
+describe("baselineFromSamples", () => {
   it("빈 입력이면 기본값 170", () => {
-    expect(standingAngleFromSamples([])).toBe(170);
+    expect(baselineFromSamples(SQUAT, [])).toBe(170);
   });
 
   it("초반 자세 잡던 저각 프레임에 눌리지 않고 참 기립각(p90)을 잡는다", () => {
@@ -62,7 +61,7 @@ describe("standingAngleFromSamples", () => {
       150, 152, 154, 156, 158, 160, 162, 164, 165, 166, 167, 168,
     ];
     const standing = [177, 177, 177, 177, 177, 177, 177, 178];
-    const s = standingAngleFromSamples([...settling, ...standing]);
+    const s = baselineFromSamples(SQUAT, [...settling, ...standing]);
     expect(s).toBeGreaterThanOrEqual(177); // 중앙값 방식(~167)이면 실패
   });
 });

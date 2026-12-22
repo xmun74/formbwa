@@ -1,4 +1,4 @@
-import type { SquatFixture } from "../fixture";
+import type { Fixture } from "../fixture";
 import squatBackBent from "./squat-back_bent.json";
 import squatGood from "./squat-good.json";
 import squatKneeOverToe from "./squat-knee_over_toe.json";
@@ -13,22 +13,22 @@ import squatTempoTooFast from "./squat-tempo_too_fast.json";
  * 5종 전부 판정 기대를 충족(expect 선언) — 정상은 오탐 없음, 결함 4종은 각 이벤트 검출.
  * (sample-squat.json은 형식 예시 파일)
  */
-export const FIXTURES: { file: string; fixture: SquatFixture }[] = [
-  { file: "squat-good.json", fixture: squatGood as unknown as SquatFixture },
+export const FIXTURES: { file: string; fixture: Fixture }[] = [
+  { file: "squat-good.json", fixture: squatGood as unknown as Fixture },
   {
     file: "squat-knee_over_toe.json",
-    fixture: squatKneeOverToe as unknown as SquatFixture,
+    fixture: squatKneeOverToe as unknown as Fixture,
   },
   {
     file: "squat-knee_shallow.json",
-    fixture: squatKneeShallow as unknown as SquatFixture,
+    fixture: squatKneeShallow as unknown as Fixture,
   },
   {
     file: "squat-back_bent.json",
-    fixture: squatBackBent as unknown as SquatFixture,
+    fixture: squatBackBent as unknown as Fixture,
   },
   {
     file: "squat-tempo_too_fast.json",
-    fixture: squatTempoTooFast as unknown as SquatFixture,
+    fixture: squatTempoTooFast as unknown as Fixture,
   },
 ];

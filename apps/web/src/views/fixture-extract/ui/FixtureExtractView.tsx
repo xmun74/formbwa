@@ -2,19 +2,20 @@
 
 import { useRef, useState } from "react";
 import {
-  estimateStandingAngle,
+  estimateBaseline,
+  EXERCISES,
   LM,
-  runSquatPipeline,
+  runPipeline,
+  type ExerciseId,
   type JudgeEvent,
-  type JudgeEventType,
   type PoseFrame,
 } from "@repo/core";
 import { preloadPoseModel } from "@/shared/lib/pose";
 
 /**
- * fixture 추출 도구 (dev 전용, TRD-FE §5.4) — 로컬 스쿼트 영상 → 랜드마크 시퀀스 JSON.
+ * fixture 추출 도구 (dev 전용, TRD-FE §5.4) — 로컬 운동 영상 → 랜드마크 시퀀스 JSON.
  * 브라우저에서 MediaPipe로 프레임별 관절을 뽑아 `PoseFrame[]`로 저장하고,
- * 바로 `runSquatPipeline`을 돌려 감지 결과(회수·결함)를 미리 보여준다.
+ * 바로 `runPipeline`을 돌려 감지 결과(회수·결함)를 미리 보여준다.
  * 영상은 업로드/전송 없이 브라우저 안에서만 처리된다.
  */
 
@@ -36,7 +37,8 @@ type Phase = "idle" | "extracting" | "done";
 interface Result {
   frames: PoseFrame[];
   events: JudgeEvent[];
-  standing: number;
+  baseline: number;
+  exerciseId: ExerciseId;
 }
 
 function drawOverlay(
@@ -70,8 +72,8 @@ function drawOverlay(
   }
 }
 
-function countEvents(events: JudgeEvent[]): Record<JudgeEventType, number> {
-  const acc = {} as Record<JudgeEventType, number>;
+function countEvents(events: JudgeEvent[]): Record<string, number> {
+  const acc: Record<string, number> = {};
   for (const e of events) acc[e.type] = (acc[e.type] ?? 0) + 1;
   return acc;
 }
@@ -83,6 +85,7 @@ export function FixtureExtractView() {
   const [fileName, setFileName] = useState("");
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
+  const [exerciseId, setExerciseId] = useState<ExerciseId>("squat");
   const [fps, setFps] = useState(20);
   const [phase, setPhase] = useState<Phase>("idle");
   const [progress, setProgress] = useState({ t: 0, frames: 0 });
@@ -173,9 +176,10 @@ export function FixtureExtractView() {
         setPhase("idle");
         return;
       }
-      const standing = estimateStandingAngle(frames);
-      const events = runSquatPipeline(frames);
-      setResult({ frames, events, standing });
+      const exercise = EXERCISES[exerciseId];
+      const baseline = estimateBaseline(exercise, frames);
+      const events = runPipeline(exercise, frames, { baseline });
+      setResult({ frames, events, baseline, exerciseId });
       setPhase("done");
     };
   };
@@ -185,8 +189,9 @@ export function FixtureExtractView() {
     const payload = {
       name: name || "fixture",
       note,
-      // 회귀 하네스(SquatFixture)가 바로 읽는 키. 캘리브값을 박제해 결정론 유지.
-      standingKneeAngle: Math.round(result.standing),
+      // 회귀 하네스(Fixture)가 바로 읽는 키. 캘리브값을 박제해 결정론 유지.
+      exerciseId: result.exerciseId,
+      baseline: Math.round(result.baseline),
       // ↓ 출처 추적용 메타 (하네스는 무시). expect는 촬영 의도를 알고 손으로 추가.
       sourceFile: fileName,
       capturedFps: fps,
@@ -214,7 +219,7 @@ export function FixtureExtractView() {
         <span className="text-ink-muted text-sm font-normal">(dev 전용)</span>
       </h1>
       <p className="text-ink-soft mt-2 text-base leading-relaxed">
-        스쿼트 영상 → 랜드마크 시퀀스 JSON. 영상은 브라우저 안에서만 처리되며
+        운동 영상 → 랜드마크 시퀀스 JSON. 영상은 브라우저 안에서만 처리되며
         업로드되지 않습니다.
       </p>
 
@@ -279,6 +284,21 @@ export function FixtureExtractView() {
           </label>
         </div>
 
+        <label className="text-sm">
+          운동
+          <select
+            value={exerciseId}
+            onChange={(e) => setExerciseId(e.target.value as ExerciseId)}
+            className="border-line bg-canvas mt-1 block rounded-lg border px-3 py-2 text-base"
+          >
+            {Object.keys(EXERCISES).map((id) => (
+              <option key={id} value={id}>
+                {id}
+              </option>
+            ))}
+          </select>
+        </label>
+
         <button
           type="button"
           onClick={extract}
@@ -297,8 +317,8 @@ export function FixtureExtractView() {
         <div className="border-line bg-surface mt-5 rounded-2xl border p-5">
           <h2 className="text-lg font-bold">3. 파이프라인 미리보기</h2>
           <p className="text-ink-soft mt-1 text-sm">
-            프레임 {result.frames.length}개 · 추정 기립 무릎각{" "}
-            {Math.round(result.standing)}° · 반복{" "}
+            프레임 {result.frames.length}개 · 추정 기준값{" "}
+            {Math.round(result.baseline)}° · 반복{" "}
             <b className="text-ink">{reps}회</b>
           </p>
           <table className="mt-3 w-full max-w-sm text-sm">
@@ -307,11 +327,11 @@ export function FixtureExtractView() {
                 [
                   ["rep_counted", "반복 카운트"],
                   ["good_rep", "좋은 자세"],
-                  ["knee_shallow", "깊이 부족"],
-                  ["back_bent", "상체 숙임"],
-                  ["knee_over_toe", "무릎 전방 이탈"],
-                  ["tempo_too_fast", "너무 빠름"],
-                ] as [JudgeEventType, string][]
+                  ...EXERCISES[result.exerciseId].faults.map((f) => [
+                    f.id,
+                    f.label,
+                  ]),
+                ] as [string, string][]
               ).map(([k, label]) => (
                 <tr key={k} className="border-line border-b">
                   <td className="text-ink-soft py-1.5">{label}</td>
