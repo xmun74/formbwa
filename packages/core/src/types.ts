@@ -25,8 +25,14 @@ export interface PoseFrame {
 
 /** MediaPipe Pose(BlazePose 33) 랜드마크 인덱스 — 판정에 쓰는 것만 */
 export const LM = {
+  LEFT_EAR: 7,
+  RIGHT_EAR: 8,
   LEFT_SHOULDER: 11,
   RIGHT_SHOULDER: 12,
+  LEFT_ELBOW: 13,
+  RIGHT_ELBOW: 14,
+  LEFT_WRIST: 15,
+  RIGHT_WRIST: 16,
   LEFT_HIP: 23,
   RIGHT_HIP: 24,
   LEFT_KNEE: 25,
@@ -90,6 +96,8 @@ export interface RepMetric {
   descentMs: number;
   /** 최저점 → 완료 */
   ascentMs: number;
+  /** 시작 자세를 벗어나 있던 시간. 서서 하는 운동에서는 재지 않는다 */
+  activeMs?: number;
 }
 
 /** `rep_counted`, `good_rep`, 또는 운동 설정에 선언된 결함 id */

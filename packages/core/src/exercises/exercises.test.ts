@@ -32,7 +32,7 @@ describe.each(Object.entries<ExerciseConfig>(EXERCISES))(
 
 describe("getExercise", () => {
   it("없는 운동이면 undefined", () => {
-    expect(getExercise("plank")).toBeUndefined();
+    expect(getExercise("deadlift")).toBeUndefined();
     expect(getExercise("toString")).toBeUndefined();
   });
 });
@@ -41,6 +41,8 @@ describe("설정만으로 새 운동 판정", () => {
   // 엔진에 스쿼트 전용 가정이 남아 있지 않은지 확인하는 가상의 운동: 선 채로 상체 숙이기
   const hipHinge: ExerciseConfig = {
     id: "hip-hinge",
+    target: { count: 10, unit: "회" },
+    setup: { view: "side", start: "standing" },
     rep: {
       joints: ["shoulder", "hip", "knee"],
       side: "clearer",

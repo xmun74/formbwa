@@ -75,12 +75,12 @@ const LOOKS: Record<BodyId, Look> = {
 
 /** 사람 모델의 뼈 이름 → 우리가 움직이는 부위. 적지 않은 얼굴 뼈는 모두 머리 */
 function segmentOf(bone: string): Segment {
-  if (/^(root|pelvis|spine|breast|clavicle)/.test(bone)) return "trunk";
+  if (/^(root|pelvis|spine0[45])/.test(bone)) return "trunk";
+  if (/^(spine|breast|clavicle)/.test(bone)) return "chest";
   const side = bone.endsWith(".L") ? "left" : "right";
   if (/^(shoulder|upperarm)/.test(bone)) return `${side}.upperArm`;
-  if (/^(lowerarm|wrist|metacarpal|finger)/.test(bone)) {
-    return `${side}.foreArm`;
-  }
+  if (bone.startsWith("lowerarm")) return `${side}.foreArm`;
+  if (/^(wrist|metacarpal|finger)/.test(bone)) return `${side}.hand`;
   if (bone.startsWith("upperleg")) return `${side}.thigh`;
   if (bone.startsWith("lowerleg")) return `${side}.shin`;
   if (bone.startsWith("foot")) return `${side}.foot`;
@@ -206,7 +206,7 @@ export async function loadBody(id: BodyId): Promise<Body> {
         ? "#e8e8ea"
         : segment.endsWith("thigh") || segment.endsWith("shin")
           ? look.bottom
-          : segment === "trunk"
+          : segment === "trunk" || segment === "chest"
             ? v.y < rest.pelvis.y + 0.1
               ? look.bottom
               : look.top

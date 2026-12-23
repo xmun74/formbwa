@@ -8,11 +8,25 @@ export interface FootPose {
   forward: number;
   /** 바닥에서 들어 올린 높이 */
   lift: number;
-  /** 앞꿈치를 바닥에 두고 뒤꿈치를 든 각도 */
+  /** 앞꿈치를 바닥에 두고 뒤꿈치를 든 각도. 90°를 넘으면 발등이 바닥을 향한다 */
   heel: number;
+  /** 무릎이 굽는 방향. 0이면 앞(기본값), 90이면 아래 */
+  knee?: number;
 }
 
-export type Arms = "front" | "down" | "chest" | "hips";
+/** 바닥이나 머리처럼 정해진 곳에 둔 손목의 자리 */
+export interface HandPose {
+  forward: number;
+  up: number;
+  /** 어깨에서 바깥으로 벌린 거리 */
+  out: number;
+  /** 팔꿈치가 향하는 쪽 */
+  elbow: { forward: number; up: number; out: number };
+  /** 손바닥을 바닥에 붙이는 정도 (0~1) */
+  flat: number;
+}
+
+export type Arms = "front" | "down" | "chest" | "hips" | "head";
 
 export interface BodyPose {
   /** 발목 가운데에서 잰 고관절 가운데의 위치 */
@@ -22,13 +36,46 @@ export interface BodyPose {
   left: FootPose;
   right: FootPose;
   /** 0은 `down`, 1은 `arms` 자세 */
-  arms: { kind: Arms; amount: number };
+  arms: {
+    kind: Arms;
+    amount: number;
+    /** 한쪽 팔만 움직인다 */
+    only?: "left" | "right";
+  };
+  /**
+   * 바닥을 짚는 자세. 골반과 손의 자리를 발이 아니라 서 있던 자리의 바닥에서 잰다.
+   * 적지 않은 값은 서서 하는 자세와 같다.
+   */
+  floor?: {
+    hands: { left: HandPose; right: HandPose };
+    /** 고개를 앞으로 숙인 각도 (0이면 서서 정면을 볼 때와 같다) */
+    head: number;
+    /** 골반보다 가슴을 앞으로 더 굽힌 각도. 음수면 등을 젖힌다 */
+    arch: number;
+  };
+  /** 고개를 왼쪽으로 기울인 각도 */
+  headTilt?: number;
+  /** 몸통을 왼쪽으로 기울인 각도 */
+  trunkTilt?: number;
 }
 
 export interface LegLengths {
   shin: number;
   thigh: number;
 }
+
+/** 손을 짚는 자세를 계산하는 데 필요한 몸의 길이 */
+export interface Proportions {
+  /** 고관절에서 어깨까지 */
+  trunk: number;
+  upperArm: number;
+  foreArm: number;
+  /** 발목에서 앞꿈치까지의 앞뒤 거리와 높이 */
+  foot: number;
+  ankle: number;
+}
+
+export type BodyLengths = LegLengths & Proportions;
 
 /** 스쿼트를 옆에서 본 각도 */
 export interface SquatAngles {
@@ -139,4 +186,18 @@ export const mirrorPose = (pose: BodyPose): BodyPose => ({
   ...pose,
   left: pose.right,
   right: pose.left,
+  arms: {
+    ...pose.arms,
+    ...(pose.arms.only && {
+      only: pose.arms.only === "left" ? "right" : "left",
+    }),
+  },
+  ...(pose.floor && {
+    floor: {
+      ...pose.floor,
+      hands: { left: pose.floor.hands.right, right: pose.floor.hands.left },
+    },
+  }),
+  ...(pose.headTilt && { headTilt: -pose.headTilt }),
+  ...(pose.trunkTilt && { trunkTilt: -pose.trunkTilt }),
 });

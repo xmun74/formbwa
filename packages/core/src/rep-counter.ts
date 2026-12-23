@@ -6,7 +6,7 @@
  * "BOTTOM"은 별도 상태가 아니라 DESCENDING 중 각도의 최저점으로 잡는다
  * (min을 추적하다 reboundDelta만큼 다시 늘면 최저점을 지난 것 → ASCENDING).
  */
-import type { ExerciseConfig } from "./exercise";
+import type { StandingExercise } from "./exercise";
 import { passesMotionGuard } from "./motion-guard";
 import { measurePosture, median, standingBody } from "./posture";
 import type { Body, PoseFeatures, RepMetric } from "./types";
@@ -60,7 +60,7 @@ export class RepCounter {
 
   /** @param calibrated 똑바로 선 자세에서 잰 기준값 (캘리브레이션 결과) */
   constructor(
-    private readonly exercise: ExerciseConfig,
+    private readonly exercise: StandingExercise,
     private readonly calibrated: number,
   ) {
     this.baseline = calibrated;

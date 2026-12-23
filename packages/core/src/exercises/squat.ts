@@ -1,4 +1,4 @@
-import type { ExerciseConfig } from "../exercise";
+import type { StandingExercise } from "../exercise";
 
 /**
  * 스쿼트 판정 설정 (TRD-FE §5.3).
@@ -13,6 +13,8 @@ import type { ExerciseConfig } from "../exercise";
  */
 export const SQUAT = {
   id: "squat",
+  target: { count: 15, unit: "회" },
+  setup: { view: "side", start: "standing" },
   rep: {
     joints: ["hip", "knee", "ankle"],
     side: "clearer",
@@ -96,4 +98,4 @@ export const SQUAT = {
       ],
     },
   ],
-} as const satisfies ExerciseConfig;
+} as const satisfies StandingExercise;
