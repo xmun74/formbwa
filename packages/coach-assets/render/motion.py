@@ -17,10 +17,29 @@ PITCH_AXIS = Vector((1, 0, 0))
 LEGS = ("UpLeg", "Leg", "Foot")
 ARMS = ("Arm", "ForeArm", "Hand")
 SIDES = (("Left", "left", 1), ("Right", "right", -1))
+# 등을 굽힐 때 척추 뼈마다 나눠 갖는 비율
+SPINE = (("Spine", 0.25), ("Spine1", 0.5), ("Spine2", 0.25))
 
 
 def pitch(degrees):
     return Quaternion(PITCH_AXIS, math.radians(degrees))
+
+
+def roll(degrees):
+    """몸의 왼쪽(+x)으로 기울이는 회전"""
+    return Quaternion(Vector((0, 1, 0)), math.radians(degrees))
+
+
+def palm_down(rig, side, toward, thumb):
+    """손가락이 toward를, 손바닥이 아래를 향하는 회전. 기본 자세에서 엄지는 앞을 본다."""
+
+    def basis(fingers, to_thumb):
+        across = (to_thumb - fingers * to_thumb.dot(fingers)).normalized()
+        return Matrix((fingers, across, fingers.cross(across))).transposed()
+
+    fingers = rig.at_rest(side + "Hand") - rig.at_rest(side + "ForeArm")
+    now = basis(fingers.normalized(), FORWARD)
+    return (basis(toward, thumb) @ now.transposed()).to_quaternion()
 
 
 class Rig:
@@ -44,6 +63,13 @@ class Rig:
             for b in armature.pose.bones
             if b.name.startswith(prefix)
         }
+        top = max(
+            (o.matrix_world @ Vector(corner)).z
+            for o in bpy.context.scene.objects
+            if o.type == "MESH"
+            for corner in o.bound_box
+        )
+        self.head_size = top - self.at_rest("Head").z
 
     def reset(self):
         for b in self.armature.pose.bones:
@@ -75,6 +101,12 @@ class Rig:
         m.translation = self.head(name)
         self.place(name, m)
 
+    def blend(self, name, rotation, amount):
+        """지금 방향과, 기본 자세에서 rotation만큼 돌아간 방향의 사이에 둔다."""
+        now = (self.world @ self.bone(name).matrix).to_quaternion()
+        rest = self.rest[name].to_quaternion()
+        self.orient(name, now.slerp(rotation @ rest, amount) @ rest.inverted())
+
     def aim(self, name, child, target):
         now, wanted = self.head(child) - self.head(name), target - self.head(name)
         self.turn(name, now.rotation_difference(wanted))
@@ -102,6 +134,11 @@ def hand_target(rig, side, out, kind, shoulder):
         return shoulder + FORWARD * arm * 0.94 - UP * 0.02
     if kind == "chest":
         return shoulder + FORWARD * arm * 0.45 - UP * arm * 0.15 - PITCH_AXIS * out * arm * 0.3
+    if kind == "head":
+        # 짧은 팔은 정수리를 넘지 못해, 닿는 쪽 머리 옆에 얹는다
+        head = rig.head("Head")
+        up = (rig.head("Head") - rig.head("Neck")).normalized()
+        return head + up * rig.head_size * 0.85 + PITCH_AXIS * out * rig.head_size * 0.35
     if kind == "hips":
         hip = rig.head(side + "UpLeg")
         return hip + PITCH_AXIS * out * arm * 0.16 + UP * arm * 0.22 + FORWARD * arm * 0.06
@@ -121,6 +158,10 @@ def apply_pose(rig, pose):
         heel = pitch(foot["heel"])
         feet[side] = (ball + heel @ (ankle - ball) + shift, heel)
 
+    floor = pose.get("floor")
+    lean = roll(pose.get("trunkTilt", 0)) @ pitch(pose["trunk"])
+    tilt = pose.get("headTilt", 0)
+
     # 나란히 디딘 채 뒤꿈치를 들면 발목이 올라간 만큼 몸도 함께 옮겨진다
     together = pose["left"] == pose["right"]
     ankles = [
@@ -128,32 +169,66 @@ def apply_pose(rig, pose):
     ]
     hip_joints = (rig.at_rest("LeftUpLeg") + rig.at_rest("RightUpLeg")) / 2
     hip = (ankles[0] + ankles[1]) / 2
+    if floor:
+        # 바닥을 짚는 자세는 서 있던 자리의 바닥에서 잰다
+        origin = (rig.at_rest("LeftFoot") + rig.at_rest("RightFoot")) / 2
+        origin.z = rig.at_rest("LeftToeBase").z
+        hip = origin.copy()
     hip += FORWARD * pose["hip"]["forward"] * leg + UP * pose["hip"]["up"] * leg
-    hips = rig.rest["Hips"].copy()
-    hips.translation += hip - hip_joints
-    rig.place("Hips", hips)
-    rig.turn("Spine", pitch(pose["trunk"]))
-    # 시선은 앞을 보려고 해서 상체보다 덜 숙인다
-    rig.turn("Neck", pitch(-pose["trunk"] * 0.6))
+    if floor:
+        # 엎드리면 골반도 상체와 함께 눕는다
+        move = Matrix.Translation(hip) @ lean.to_matrix().to_4x4()
+        rig.place("Hips", move @ Matrix.Translation(-hip_joints) @ rig.rest["Hips"])
+        for name, part in SPINE:
+            rig.turn(name, pitch(floor["arch"] * part))
+        head = pitch(floor["head"])
+        rig.blend("Neck", head, 0.5)
+        rig.orient("Head", head)
+    else:
+        hips = rig.rest["Hips"].copy()
+        hips.translation += hip - hip_joints
+        rig.place("Hips", hips)
+        rig.turn("Spine", lean)
+        # 시선은 앞을 보려고 해서 상체보다 덜 숙인다
+        rig.turn("Neck", roll(tilt * 0.5) @ pitch(-pose["trunk"] * 0.6))
+        if tilt:
+            rig.turn("Head", roll(tilt * 0.5))
 
-    for side, _, out in SIDES:
+    for side, key, out in SIDES:
         ankle, heel = feet[side]
         chain = tuple(side + part for part in LEGS)
-        rig.reach(chain, ankle, FORWARD + PITCH_AXIS * out * 0.1)
+        knee = pitch(pose[key].get("knee", 0)) @ (FORWARD + PITCH_AXIS * out * 0.1)
+        rig.reach(chain, ankle, knee)
         rig.orient(side + "Foot", heel)
-        rig.orient(side + "ToeBase", Quaternion())
+        # 발등을 바닥에 대면 발가락도 함께 뒤집힌다
+        rig.orient(side + "ToeBase", pitch(max(0, pose[key]["heel"] - 90)))
 
         chain = tuple(side + part for part in ARMS)
         shoulder = rig.head(side + "Arm")
+        if floor:
+            hand = floor["hands"][key]
+            target = origin + (FORWARD * hand["forward"] + UP * hand["up"]) * leg
+            target.x = shoulder.x + out * hand["out"] * leg
+            to = hand["elbow"]
+            pole = FORWARD * to["forward"] + UP * to["up"] + PITCH_AXIS * out * to["out"]
+            rig.reach(chain, target, pole)
+            flat = palm_down(rig, side, FORWARD, -PITCH_AXIS * out)
+            rig.blend(side + "Hand", flat, hand["flat"])
+            continue
         arms = pose["arms"]
+        amount = arms["amount"] if arms.get("only", key) == key else 0
         down = hand_target(rig, side, out, "down", shoulder)
         raised = hand_target(rig, side, out, arms["kind"], shoulder)
         elbow = (
             PITCH_AXIS * out - FORWARD * 0.6
-            if arms["kind"] == "hips"
+            if arms["kind"] in ("hips", "head")
             else PITCH_AXIS * out * 0.5 - UP - FORWARD * 0.2
         )
-        rig.reach(chain, down.lerp(raised, arms["amount"]), elbow)
+        rig.reach(chain, down.lerp(raised, amount), elbow)
+        if arms["kind"] == "head":
+            # 손가락이 머리를 덮게 한다
+            over = palm_down(rig, side, -PITCH_AXIS * out, -FORWARD)
+            rig.blend(side + "Hand", roll(tilt - out * 25) @ over, amount)
 
 
 def apply_motion(armature, poses):

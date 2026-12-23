@@ -12,6 +12,7 @@ import characters from "../characters.json";
 import rendered from "../rendered.json";
 import { videoName } from "./combos";
 import { demoMotion, fingerprint } from "./demo-motion";
+import type { CharacterEntry } from "./types";
 
 const REPO = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -26,21 +27,23 @@ describe.each(Object.keys(EXERCISES) as ExerciseId[])("운동 준비: %s", (id) 
     expect(existsSync(path.join(REPO, file))).toBe(true);
   });
 
-  it.each(Object.keys(characters))("%s의 시범 영상이 있다", (character) => {
-    const { videos } = read("apps/web/public/coach-3d/manifest.json") as {
-      videos: Record<string, Record<string, string>>;
-    };
-    const file = videoName(character, id);
-    expect(videos[character]?.[id]).toBe(file);
-    expect(
-      existsSync(path.join(REPO, "apps/web/public/coach-3d/videos", file)),
-    ).toBe(true);
-    // 동작의 숫자를 바꾸고 영상을 다시 만들지 않으면 실패한다
-    const { demo } = MOTIONS[id];
-    if (demo) {
-      expect((rendered as Record<string, string>)[file]).toBe(
-        fingerprint(demoMotion(demo)),
-      );
-    }
-  });
+  it.each(Object.entries(characters as Record<string, CharacterEntry>))(
+    "%s의 시범 영상이 있다",
+    (character, { proportions }) => {
+      const { videos } = read("apps/web/public/coach-3d/manifest.json") as {
+        videos: Record<string, Record<string, string>>;
+      };
+      const file = videoName(character, id);
+      expect(videos[character]?.[id]).toBe(file);
+      expect(
+        existsSync(path.join(REPO, "apps/web/public/coach-3d/videos", file)),
+      ).toBe(true);
+      // 동작의 숫자를 바꾸고 영상을 다시 만들지 않으면 실패한다
+      const { demo } = MOTIONS[id];
+      const madeFrom = (rendered as Record<string, string>)[file];
+      if (demo && madeFrom !== `motions/${id}.fbx`) {
+        expect(madeFrom).toBe(fingerprint(demoMotion(demo, proportions)));
+      }
+    },
+  );
 });
