@@ -10,6 +10,7 @@
     "storybook": "turbo run storybook --filter=@repo/ui",
     "build-storybook": "turbo run build-storybook --filter=@repo/ui",
     "prepare": "husky",
+    "make-exercise": "sh -c 'pnpm --filter @repo/pose-lab generate \"$0\" && pnpm --filter @repo/coach-assets render-demos \"$0\"'",
     "steiger": "steiger ./apps/web/src",
     "commit": "cz"
   },

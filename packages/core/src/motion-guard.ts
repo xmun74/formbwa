@@ -11,9 +11,13 @@ import type { Leg, PoseFeatures } from "./types";
 const footShift = (from: Leg, to: Leg): number =>
   Math.hypot(to.ankle.x - from.ankle.x, to.ankle.y - from.ankle.y);
 
-/** @param rep 하강 시작부터 시작 자세 복귀까지의 프레임들 */
+/**
+ * @param rep 하강 시작부터 시작 자세 복귀까지의 프레임들
+ * @param lead 하강 직전의 프레임들. 각도가 줄기 전부터 이미 내려가고 있을 수 있다
+ */
 export function passesMotionGuard(
   rep: PoseFeatures[],
+  lead: PoseFeatures[],
   exercise: ExerciseConfig,
   baseline: number,
 ): boolean {
@@ -24,6 +28,7 @@ export function passesMotionGuard(
     minFarKneeRatio,
     maxFootShift = Infinity,
     maxStride = Infinity,
+    minStride = 0,
   } = guard;
   const first = rep[0];
   if (!first) return false;
@@ -42,9 +47,14 @@ export function passesMotionGuard(
   );
   if (legLength <= 0) return false;
 
-  const highestHip = Math.min(...rep.map((f) => f.legs[near].hip.y));
+  const highestHip = Math.min(
+    ...[...lead, ...rep].map((f) => f.legs[near].hip.y),
+  );
   const hipTravel = median(low.map((f) => f.legs[near].hip.y)) - highestHip;
   if (hipTravel < minHipTravel * legLength) return false;
+
+  const stride = median(low.map((f) => f.body.stride)) / legLength;
+  if (stride < minStride || stride > maxStride) return false;
 
   const maxShift = maxFootShift * legLength;
   const nearShift = low.map((f) => footShift(first.legs[near], f.legs[near]));
@@ -59,9 +69,6 @@ export function passesMotionGuard(
     footShift(first.legs[far], f.legs[far]),
   );
   if (median(farShift) > maxShift) return false;
-
-  const stride = median(farVisible.map((f) => f.body.stride));
-  if (stride > maxStride * legLength) return false;
 
   if (minFarKneeRatio === undefined) return true;
   const bend = (side: "left" | "right") =>

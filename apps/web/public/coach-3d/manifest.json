@@ -9,10 +9,12 @@
   },
   "videos": {
     "character1": {
-      "squat": "character1-squat.mp4"
+      "squat": "character1-squat.mp4",
+      "lunge": "character1-lunge.mp4"
     },
     "character2": {
-      "squat": "character2-squat.mp4"
+      "squat": "character2-squat.mp4",
+      "lunge": "character2-lunge.mp4"
     }
   }
 }

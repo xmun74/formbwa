@@ -99,8 +99,8 @@ function readLeg(
 }
 
 /**
- * 프레임 → 판정에 쓰는 값. 횟수를 세는 각도는 가시성 높은 쪽(옆으로 서면 한쪽이 잘 보임)에서 잰다.
- * 그 관절이 하나라도 `minVisibility` 미만이면 null (그 프레임은 판정 제외 — TRD-FE §4).
+ * 프레임 → 판정에 쓰는 값. 횟수를 세는 각도는 운동 설정에 따라 가시성 높은 쪽(옆으로 서면
+ * 한쪽이 잘 보임)이나 양쪽 평균으로 잰다. 가시성 높은 쪽 관절이 하나라도 `minVisibility` 미만이면 null (그 프레임은 판정 제외 — TRD-FE §4).
  */
 export function extractFeatures(
   frame: PoseFrame,
@@ -121,12 +121,18 @@ export function extractFeatures(
 
   const aspectRatio = frame.aspectRatio ?? 1;
   const toScreen = (p: Pt): Pt => ({ x: p.x * aspectRatio, y: p.y });
-  const [a, b, c] = exercise.rep.joints.map((joint) =>
-    toScreen(lm[JOINT_INDEX[side][joint]]!),
-  ) as [Pt, Pt, Pt];
+  const angleOf = (s: PoseFeatures["side"]) => {
+    const [a, b, c] = exercise.rep.joints.map((joint) =>
+      toScreen(lm[JOINT_INDEX[s][joint]]!),
+    ) as [Pt, Pt, Pt];
+    return angleABC(a, b, c);
+  };
 
   return {
-    angle: angleABC(a, b, c),
+    angle:
+      exercise.rep.side === "both"
+        ? (angleOf("left") + angleOf("right")) / 2
+        : angleOf(side),
     side,
     legs: {
       left: readLeg(lm, "left", toScreen, minVisibility),

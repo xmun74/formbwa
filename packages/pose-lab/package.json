@@ -2,6 +2,9 @@
   "name": "@repo/pose-lab",
   "private": true,
   "type": "module",
+  "exports": {
+    "./motions": "./src/motions/index.ts"
+  },
   "scripts": {
     "test": "vitest run",
     "lint": "eslint src --max-warnings 0",

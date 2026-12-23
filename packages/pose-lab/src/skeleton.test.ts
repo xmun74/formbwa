@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { squatPose } from "./pose";
+import { lungePose, mirrorPose, squatPose } from "./pose";
 import { applyPose, legLengths, measureTruth, type Joints } from "./skeleton";
 
 const side = (s: number) => ({
@@ -54,5 +54,32 @@ describe("applyPose", () => {
       0,
     );
     expect(b.joints.left.ankle.y - a.joints.left.ankle.y).toBeCloseTo(0.3);
+  });
+});
+
+describe("런지", () => {
+  const shape = { stride: 0.95, shin: 8, thigh: 4, trunk: 10 };
+  const legs = legLengths(rest);
+
+  it("적은 각도대로 앞다리가 놓이고, 좌우를 바꿔도 같다", () => {
+    for (const pose of [
+      lungePose(shape, 1, legs),
+      mirrorPose(lungePose(shape, 1, legs)),
+    ]) {
+      const truth = measureTruth(applyPose(rest, pose).joints);
+      expect(Math.abs(truth.shin - 8)).toBeLessThan(2);
+      expect(Math.abs(truth.thigh - 4)).toBeLessThan(2);
+      expect(Math.abs(truth.trunk - 10)).toBeLessThan(2);
+    }
+  });
+
+  it("내려가는 동안 앞발은 제자리에 있고 뒷무릎은 바닥에 닿지 않는다", () => {
+    const poses = [0, 0.25, 0.5, 0.75, 1].map(
+      (k) => applyPose(rest, lungePose(shape, k, legs)).joints,
+    );
+    for (const { left, right } of poses) {
+      expect(left.ankle.distanceTo(poses[0]!.left.ankle)).toBeLessThan(0.005);
+      expect(right.knee.y).toBeGreaterThan(0.03);
+    }
   });
 });

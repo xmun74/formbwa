@@ -15,6 +15,7 @@ export const SQUAT = {
   id: "squat",
   rep: {
     joints: ["hip", "knee", "ankle"],
+    side: "clearer",
     startDelta: 20,
     reboundDelta: 8,
     returnDelta: 15,
@@ -23,7 +24,7 @@ export const SQUAT = {
       minHipTravel: 0.05, // 촬영본 최소 0.12, 다리 들기 최대 0.01
       minFarKneeRatio: 0.6, // 촬영본 최소 1.22, 다리 들기·춤 최대 0.40
       maxFootShift: 0.25, // 촬영본 최대 0.15
-      maxStride: 0.45, // 가상 촬영 스쿼트 최대 0.22, 런지 최소 0.75
+      maxStride: 0.35, // 가상 촬영 스쿼트 최대 0.22, 런지 최소 0.75
     },
   },
   posture: {
@@ -85,7 +86,7 @@ export const SQUAT = {
       id: "tempo_too_fast",
       label: "너무 빠름",
       severity: "minor",
-      // 반동으로 떨어지는 하강 (부상 위험). 정상 촬영본 최소 607, 빠른 촬영본 최대 317
+      // 반동으로 떨어지는 하강 (부상 위험). 정상 촬영본 최소 571, 빠른 촬영본 최대 276
       anyOf: [
         {
           value: { time: "descentMs" },

@@ -12,7 +12,7 @@ export interface FootPose {
   heel: number;
 }
 
-export type Arms = "front" | "down" | "chest";
+export type Arms = "front" | "down" | "chest" | "hips";
 
 export interface BodyPose {
   /** 발목 가운데에서 잰 고관절 가운데의 위치 */
@@ -67,3 +67,76 @@ export function squatPose(
     arms: { kind: arms, amount: Math.min(1, k * 2) },
   };
 }
+
+/** 가장 낮은 자세의 런지를 옆에서 본 모습. 왼발이 앞이다 */
+export interface LungeShape {
+  /** 두 발의 앞뒤 간격 (다리 길이 대비) */
+  stride: number;
+  /** 앞 정강이가 앞으로 기운 각도 */
+  shin: number;
+  /** 앞 허벅지가 수평에서 올라간 각도 */
+  thigh: number;
+  trunk: number;
+}
+
+/** 두 발 사이에서 골반이 놓이는 자리 */
+function lungeBottom(shape: LungeShape, legs: LegLengths) {
+  const [shin, thigh] = [rad(shape.shin), rad(shape.thigh)];
+  const leg = legs.shin + legs.thigh;
+  /** 앞발이 골반보다 앞에 놓인 거리 */
+  const front = legs.thigh * Math.cos(thigh) - legs.shin * Math.sin(shin);
+  return {
+    leg,
+    front,
+    back: shape.stride * leg - front,
+    up: legs.shin * Math.cos(shin) + legs.thigh * Math.sin(thigh),
+  };
+}
+
+/** 두 발을 벌린 채 제자리에서 내려가는 런지 */
+export function lungePose(
+  shape: LungeShape,
+  k: number,
+  legs: LegLengths,
+): BodyPose {
+  const { leg, front, back, up } = lungeBottom(shape, legs);
+  // 다리를 벌리고 서면 두 다리가 닿는 높이까지만 일어설 수 있다
+  const reach = (away: number) => Math.sqrt((leg * 0.985) ** 2 - away ** 2);
+  const top = Math.min(reach(front), reach(back) + leg * 0.06);
+  return {
+    hip: { forward: 0, up: mix(top, up, k) },
+    trunk: mix(3, shape.trunk, k),
+    left: { ...PLANTED, forward: front },
+    right: { forward: -back, lift: 0, heel: mix(35, 58, k) },
+    arms: { kind: "hips", amount: 1 },
+  };
+}
+
+/** 서 있다가 한 발을 내디디며 내려가는 런지. 뒷발은 제자리에 있다 */
+export function steppingLungePose(
+  shape: LungeShape,
+  k: number,
+  legs: LegLengths,
+): BodyPose {
+  const { leg, front, back, up } = lungeBottom(shape, legs);
+  // 내려가는 동작의 절반에서 앞발이 땅에 닿는다
+  const step = Math.min(1, k * 2);
+  return {
+    hip: { forward: back * mix(step, 1, k), up: mix(leg * 0.995, up, k) },
+    trunk: mix(2, shape.trunk, k),
+    left: {
+      forward: (front + back) * step,
+      lift: leg * 0.1 * Math.sin(Math.PI * step),
+      heel: 0,
+    },
+    right: { ...PLANTED, heel: 58 * step },
+    arms: { kind: "hips", amount: 1 },
+  };
+}
+
+/** 좌우를 바꾼 자세 */
+export const mirrorPose = (pose: BodyPose): BodyPose => ({
+  ...pose,
+  left: pose.right,
+  right: pose.left,
+});

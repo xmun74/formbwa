@@ -7,9 +7,19 @@
  * (캐릭터 이름·성격도 매니페스트에서 읽을 수 있게 확장 여지를 둔다 — 하드코딩 금지, TRD-FE §6.1)
  */
 export interface AudioManifest {
-  /** clipKey → mp3 파일명 후보(같은 이벤트의 변형). 재생 시 랜덤 1개 */
+  /** 모든 운동이 함께 쓰는 대사. clipKey → mp3 파일명 후보(같은 이벤트의 변형). 재생 시 랜덤 1개 */
   clips: Record<string, string[]>;
+  /** 운동마다 다른 대사(자세 설명, 교정). exerciseId → clipKey → 파일명 후보 */
+  exercises: Record<string, Record<string, string[]>>;
 }
+
+/** 그 운동의 대사를 먼저 찾는다. 없으면 undefined (다른 운동의 대사로 대신하지 않는다) */
+export const findClips = (
+  manifest: AudioManifest,
+  exerciseId: string,
+  clipKey: string,
+): string[] | undefined =>
+  manifest.exercises[exerciseId]?.[clipKey] ?? manifest.clips[clipKey];
 
 const cache = new Map<string, AudioManifest | null>();
 
@@ -40,8 +50,10 @@ export const manifestFiles = (
   manifest: AudioManifest,
 ): string[] => {
   const files = new Set<string>();
-  for (const candidates of Object.values(manifest.clips)) {
-    for (const f of candidates) files.add(`/audio/${coachId}/${f}`);
+  for (const clips of [manifest.clips, ...Object.values(manifest.exercises)]) {
+    for (const f of Object.values(clips).flat()) {
+      files.add(`/audio/${coachId}/${f}`);
+    }
   }
   return [...files];
 };

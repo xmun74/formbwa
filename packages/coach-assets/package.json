@@ -8,6 +8,10 @@
     "check-types": "tsc --noEmit",
     "render-demos": "tsx src/build.ts"
   },
+  "dependencies": {
+    "@repo/core": "workspace:^",
+    "@repo/pose-lab": "workspace:^"
+  },
   "devDependencies": {
     "@repo/eslint-config": "workspace:^",
     "@repo/typescript-config": "workspace:^",

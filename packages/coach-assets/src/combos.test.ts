@@ -26,7 +26,7 @@ describe("buildCombos", () => {
       "character2-squat",
       "character2-lunge",
     ]);
-    expect(combos[0]).toMatchObject({ rig: "a.fbx", clip: "s.fbx" });
+    expect(combos[0]).toMatchObject({ rig: "a.fbx", clip: { path: "s.fbx" } });
   });
 
   it("한쪽이 비면 조합 0", () => {

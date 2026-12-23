@@ -1,5 +1,6 @@
 import type { SyntheticClip } from "@repo/core/synthetic";
-import { CASES, type Clip } from "./clips";
+import type { Clip } from "./clips";
+import { MOTIONS } from "./motions";
 import type { Recording } from "./page/main";
 
 /** 판정에 쓰는 관절점: 어깨, 골반~발끝 */
@@ -17,7 +18,7 @@ export function encodeClip(
     id: clip.id,
     split: clip.split,
     yaw: clip.yaw,
-    expected: CASES[clip.caseId]!.expected,
+    expected: MOTIONS[clip.exerciseId].cases[clip.caseId]!.expected,
     truth: {
       shin: round(truth.shin, 1),
       thigh: round(truth.thigh, 1),

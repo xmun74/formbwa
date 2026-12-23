@@ -75,6 +75,10 @@ export function WorkoutView() {
   exerciseRef.current = exercise;
   const counterRef = useRef<RepCounter | null>(null);
   counterRef.current ??= new RepCounter(exercise, baseline);
+  // 새로고침하면 첫 렌더에는 저장된 종목이 아직 없어 기본 종목(스쿼트)으로 만들어진다
+  useEffect(() => {
+    counterRef.current = new RepCounter(exercise, baseline);
+  }, [exercise, baseline]);
   const coachRef = useRef<Coach | null>(null);
   coachRef.current ??= new Coach(LIVE_COACH_CONFIG);
   const coachIdRef = useRef(coach.id);
@@ -144,6 +148,7 @@ export function WorkoutView() {
         if (voiceOnRef.current) {
           void playClip({
             coachId: coachIdRef.current,
+            exerciseId: exerciseIdRef.current,
             clipKey: `count${remaining}`,
             text: line,
           });
@@ -168,7 +173,12 @@ export function WorkoutView() {
         // 자막엔 이름을 얹고(§6.1), 실시간 음성엔 이름 없이 원문만 재생
         setCaption(personalize(line, nameRef.current));
         if (voiceOnRef.current) {
-          void playClip({ coachId: coachIdRef.current, clipKey, text: line });
+          void playClip({
+            coachId: coachIdRef.current,
+            exerciseId: exerciseIdRef.current,
+            clipKey,
+            text: line,
+          });
         }
         spoke = true;
       }
@@ -200,6 +210,7 @@ export function WorkoutView() {
           if (voiceOnRef.current) {
             void playClip({
               coachId: coachIdRef.current,
+              exerciseId: exerciseIdRef.current,
               clipKey: "motivation",
               text: line,
             });
@@ -231,6 +242,7 @@ export function WorkoutView() {
     if (voiceOnRef.current) {
       void playClip({
         coachId: coachIdRef.current,
+        exerciseId: exerciseIdRef.current,
         clipKey: "form_intro",
         text: intro,
       });

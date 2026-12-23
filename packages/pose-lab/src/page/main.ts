@@ -15,7 +15,9 @@ import {
   Scene,
   WebGLRenderer,
 } from "three";
-import { CASES, timeline, type BodyId, type Clip } from "../clips";
+import { timeline, type BodyId, type Clip } from "../clips";
+import { MOTIONS } from "../motions";
+import { mirrorPose } from "../pose";
 import { applyPose, legLengths, measureTruth, type Truth } from "../skeleton";
 import { loadBody, type Body } from "./body";
 
@@ -93,7 +95,7 @@ async function newLandmarker() {
 
 async function record(clip: Clip): Promise<Recording> {
   const { mesh, rest, setPose } = await getBody(clip.body);
-  const action = CASES[clip.caseId]!;
+  const action = MOTIONS[clip.exerciseId].cases[clip.caseId]!;
   const legs = legLengths(rest);
 
   scene.add(mesh);
@@ -107,7 +109,8 @@ async function record(clip: Clip): Promise<Recording> {
   let missed = 0;
   let lowest = { k: -1, truth: {} as Truth, still: "" };
   for (const { timestampMs, k } of timeline(action)) {
-    const posed = applyPose(rest, action.pose(k, legs));
+    const pose = action.pose(k, legs);
+    const posed = applyPose(rest, clip.mirrored ? mirrorPose(pose) : pose);
     setPose(posed);
     renderer.render(scene, camera);
     if (k > lowest.k) {

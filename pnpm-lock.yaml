@@ -224,6 +224,13 @@ importers:
         version: 6.0.3
 
   packages/coach-assets:
+    dependencies:
+      "@repo/core":
+        specifier: workspace:^
+        version: link:../core
+      "@repo/pose-lab":
+        specifier: workspace:^
+        version: link:../pose-lab
     devDependencies:
       "@repo/eslint-config":
         specifier: workspace:^

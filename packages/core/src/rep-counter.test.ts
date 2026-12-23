@@ -16,16 +16,18 @@ function feat(kneeAngle: number): PoseFeatures {
     visible: true,
   };
   const at = (x: number, y: number) => ({ x, y });
+  const points: Body["points"] = {
+    shoulder: at(0.5, leg.hip.y - 0.3),
+    hip: leg.hip,
+    // 무릎이 굽은 만큼 앞으로 나간다
+    knee: at(0.5 + (S - kneeAngle) / 1000, (leg.hip.y + 0.9) / 2),
+    ankle: leg.ankle,
+    heel: at(0.48, 0.92),
+    toe: at(0.6, 0.92),
+  };
   const body: Body = {
-    points: {
-      shoulder: at(0.5, leg.hip.y - 0.3),
-      hip: leg.hip,
-      // 무릎이 굽은 만큼 앞으로 나간다
-      knee: at(0.5 + (S - kneeAngle) / 1000, (leg.hip.y + 0.9) / 2),
-      ankle: leg.ankle,
-      heel: at(0.48, 0.92),
-      toe: at(0.6, 0.92),
-    },
+    points,
+    sides: { left: points, right: points },
     yaw: 90,
     stride: 0,
   };
