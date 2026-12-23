@@ -225,6 +225,9 @@ importers:
 
   packages/coach-assets:
     dependencies:
+      "@gradio/client":
+        specifier: ^2.9.0
+        version: 2.9.0
       "@repo/core":
         specifier: workspace:^
         version: link:../core
@@ -1510,6 +1513,13 @@ packages:
       {
         integrity: sha512-jd90OaXYW/6sQbJ9LjRhN4HFLrrqpp436V+6vpJQGpp/CVd+hynaLDtDfsZSxMgfgj8uvcow3zwwKRCnBlLWYQ==,
       }
+
+  "@gradio/client@2.9.0":
+    resolution:
+      {
+        integrity: sha512-Vc1q9vpRtL8S5Tt4f0ZWeELuW+o2vgtLq5RM7wbECK7KYBmauKmWUnuwBVxqpvBV+gnYcZPp4eZSzRj+qB9+Ew==,
+      }
+    engines: { node: ">=18.0.0" }
 
   "@hono/node-server@1.19.11":
     resolution:
@@ -6497,6 +6507,12 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
+
+  fetch-event-stream@0.1.6:
+    resolution:
+      {
+        integrity: sha512-GREtJ5HNikdU2AXtZ6E/5bk+aslMU6ie5mPG6H9nvsdDkkHQ6m5lHwmmmDTOBexok9hApQ7EprsXCdmz9ZC68w==,
+      }
 
   fflate@0.8.4:
     resolution:
@@ -11671,6 +11687,10 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
+  "@gradio/client@2.9.0":
+    dependencies:
+      fetch-event-stream: 0.1.6
+
   "@hono/node-server@1.19.11(hono@4.12.30)":
     dependencies:
       hono: 4.12.30
@@ -14871,6 +14891,8 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.5):
     optionalDependencies:
       picomatch: 4.0.5
+
+  fetch-event-stream@0.1.6: {}
 
   fflate@0.8.4: {}
 

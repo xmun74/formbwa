@@ -3,6 +3,7 @@
  * 새 운동은 코드가 아니라 이 형식의 설정 하나를 추가해 만든다 (`exercises/`).
  * 함수 없이 값만 담아, 나중에 파일이나 자동 탐색 결과로 바꿔 끼울 수 있게 한다.
  */
+import type { TrackedPosture, TrackRule } from "./track";
 import type { BodyPoint, LegJoint } from "./types";
 
 /** 한 회의 가장 낮은 자세에서 몸 전체를 기준으로 재는 값 (`posture.ts`) */
@@ -71,7 +72,7 @@ export interface RepRule {
 /** 한계를 벗어나면 결함으로 보는 조건 하나 */
 export interface FaultCondition {
   /** 설정의 `posture` 이름, 또는 내려가는·올라오는 데 걸린 시간 */
-  value: { posture: string } | { time: "descentMs" | "ascentMs" };
+  value: { posture: string } | { time: "descentMs" | "ascentMs" | "activeMs" };
   limit: { above: number } | { below: number };
   /** confidence = 0.5 + 한계를 벗어난 양 ÷ 이 값 */
   confidenceRange: number;
@@ -87,11 +88,30 @@ export interface FaultRule {
   anyOf: readonly FaultCondition[];
 }
 
-export interface ExerciseConfig {
+interface ExerciseBase {
   /** 앱의 종목·시범 영상·멘트가 공유하는 id */
   id: string;
-  rep: RepRule;
-  posture: Readonly<Record<string, PostureDef>>;
+  /** 한 세트의 목표. 버티는 운동은 초로 센다 */
+  target: { count: number; unit: "회" | "초" };
+  /** 카메라에 보여야 하는 방향과 시작 자세 */
+  setup: { view: "side" | "front"; start: "standing" | "floor" };
   /** 앞에 있을수록 먼저 지적한다 */
   faults: readonly FaultRule[];
 }
+
+/** 두 발로 서서 앉았다 일어나는 운동. 서 있는 자세를 재서 기준으로 삼는다 */
+export interface StandingExercise extends ExerciseBase {
+  rep: RepRule;
+  posture: Readonly<Record<string, PostureDef>>;
+}
+
+/** 바닥을 짚거나 버티는 운동. 기준을 재지 않고 정해진 각도로 판정한다 (`track.ts`) */
+export interface TrackedExercise extends ExerciseBase {
+  track: TrackRule;
+  posture: Readonly<Record<string, TrackedPosture>>;
+}
+
+export type ExerciseConfig = StandingExercise | TrackedExercise;
+
+export const isStanding = (e: ExerciseConfig): e is StandingExercise =>
+  "rep" in e;

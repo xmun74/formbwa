@@ -3,7 +3,13 @@
  * 좌표는 미터이고 x는 몸의 왼쪽, y는 위, z는 앞이다.
  */
 import { Matrix4, Quaternion, Vector3 } from "three";
-import type { BodyPose, FootPose, LegLengths } from "./pose";
+import type {
+  BodyLengths,
+  BodyPose,
+  FootPose,
+  HandPose,
+  LegLengths,
+} from "./pose";
 
 export type Side = "left" | "right";
 export const SIDES: Side[] = ["left", "right"];
@@ -35,6 +41,9 @@ export const SEGMENTS = [
       (part) => `${s}.${part}` as const,
     ),
   ),
+  "chest",
+  "left.hand",
+  "right.hand",
 ] as const;
 export type Segment = (typeof SEGMENTS)[number];
 
@@ -44,10 +53,15 @@ export interface Posed {
   transforms: Record<Segment, Matrix4>;
 }
 
+/** 목 아래에서 정수리까지의 높이 */
+const HEAD_TOP = 0.27;
 const X = new Vector3(1, 0, 0);
+const Z = new Vector3(0, 0, 1);
 const rad = (deg: number) => (deg * Math.PI) / 180;
 /** +z(앞)로 기울이는 회전 */
 const pitch = (deg: number) => new Quaternion().setFromAxisAngle(X, rad(deg));
+/** 몸의 왼쪽(+x)으로 기울이는 회전 */
+const roll = (deg: number) => new Quaternion().setFromAxisAngle(Z, rad(-deg));
 
 /** 옆에서 본 다리 길이 */
 export function legLengths({ left }: Joints): LegLengths {
@@ -56,6 +70,32 @@ export function legLengths({ left }: Joints): LegLengths {
     shin: flat(left.knee, left.ankle),
     thigh: flat(left.hip, left.knee),
   };
+}
+
+/** 손을 짚는 자세까지 계산할 수 있는 몸의 길이 */
+export function bodyLengths(rest: Joints): BodyLengths {
+  const { shoulder, elbow, wrist, ankle, ball } = rest.left;
+  return {
+    ...legLengths(rest),
+    trunk: Math.hypot(shoulder.y - rest.pelvis.y, shoulder.z - rest.pelvis.z),
+    upperArm: shoulder.distanceTo(elbow),
+    foreArm: elbow.distanceTo(wrist),
+    foot: ball.z - ankle.z,
+    ankle: ankle.y - ball.y,
+  };
+}
+
+/** 손가락은 앞을, 손바닥은 바닥을 향하게 놓는 회전 */
+function flatHand(rest: SideJoints, out: number): Quaternion {
+  const basis = (fingers: Vector3, thumb: Vector3) => {
+    const side = thumb.clone().addScaledVector(fingers, -thumb.dot(fingers));
+    side.normalize();
+    return new Quaternion().setFromRotationMatrix(
+      new Matrix4().makeBasis(fingers, side, fingers.clone().cross(side)),
+    );
+  };
+  const now = basis(rest.wrist.clone().sub(rest.elbow).normalize(), Z);
+  return basis(Z, X.clone().multiplyScalar(-out)).multiply(now.invert());
 }
 
 function moveSegment(from: Vector3, to: Vector3, turn: Quaternion): Matrix4 {
@@ -96,6 +136,17 @@ function bend(
   };
 }
 
+function handTarget(
+  hand: HandPose,
+  shoulderX: number,
+  out: number,
+  origin: Vector3,
+): Vector3 {
+  return new Vector3(shoulderX + out * hand.out, hand.up, hand.forward).add(
+    new Vector3(0, origin.y, origin.z),
+  );
+}
+
 function poseFoot(rest: SideJoints, foot: FootPose) {
   const shift = new Vector3(0, foot.lift, foot.forward);
   // 앞꿈치를 축으로 뒤꿈치를 든다
@@ -106,8 +157,9 @@ function poseFoot(rest: SideJoints, foot: FootPose) {
     .sub(rest.ball)
     .applyQuaternion(heel)
     .add(ball);
-  const toe = rest.toe.clone().add(shift);
-  return { heel, ball, ankle, toe };
+  const toes = pitch(Math.max(0, foot.heel - 90));
+  const toe = rest.toe.clone().sub(rest.ball).applyQuaternion(toes).add(ball);
+  return { heel, ball, ankle, toe, toes };
 }
 
 export function applyPose(rest: Joints, pose: BodyPose): Posed {
@@ -122,34 +174,56 @@ export function applyPose(rest: Joints, pose: BodyPose): Posed {
     .clone()
     .add(planted.right.ankle)
     .multiplyScalar(0.5);
+  const { floor } = pose;
+  if (floor) from.set(0, rest.left.ball.y, rest.left.ankle.z);
   const pelvis = new Vector3(
     0,
     from.y + pose.hip.up,
     from.z + pose.hip.forward,
   );
-  const lean = pitch(pose.trunk);
-  const onTrunk = (p: Vector3) =>
+  const lean = roll(pose.trunkTilt ?? 0).multiply(pitch(pose.trunk));
+  const onPelvis = (p: Vector3) =>
     p.clone().sub(rest.pelvis).applyQuaternion(lean).add(pelvis);
+  // 등은 골반과 목의 가운데에서 굽는다
+  const middle = rest.pelvis.clone().lerp(rest.neck, 0.5);
+  const spine = onPelvis(middle);
+  const chest = pitch(floor?.arch ?? 0).multiply(lean);
+  const onTrunk = (p: Vector3) =>
+    p.clone().sub(middle).applyQuaternion(chest).add(spine);
 
   const neck = onTrunk(rest.neck);
   const transforms = {
     trunk: moveSegment(rest.pelvis, pelvis, lean),
     // 시선은 앞을 보려고 해서 상체보다 덜 숙인다
-    head: moveSegment(rest.neck, neck, pitch(pose.trunk * 0.4)),
+    head: moveSegment(
+      rest.neck,
+      neck,
+      roll(pose.headTilt ?? 0).multiply(
+        pitch(floor ? floor.head : pose.trunk * 0.4),
+      ),
+    ),
+    chest: moveSegment(middle, spine, chest),
   } as Record<Segment, Matrix4>;
+
+  // 손을 얹는 정수리
+  const headTop = new Vector3(0, HEAD_TOP, 0)
+    .applyQuaternion(roll(pose.headTilt ?? 0))
+    .add(neck);
 
   const poseSide = (side: Side): SideJoints => {
     const r = rest[side];
     const out = side === "left" ? 1 : -1;
-    const { heel, ball, ankle, toe } = feet[side];
+    const { heel, ball, ankle, toe, toes } = feet[side];
 
-    const hip = onTrunk(r.hip);
+    const hip = onPelvis(r.hip);
     const leg = bend(
       hip,
       ankle,
       r.hip.distanceTo(r.knee),
       r.knee.distanceTo(r.ankle),
-      new Vector3(out * 0.18, 0, 1),
+      new Vector3(out * 0.18, 0, 1).applyQuaternion(
+        pitch(pose[side].knee ?? 0),
+      ),
     );
 
     const shoulder = onTrunk(r.shoulder);
@@ -165,18 +239,32 @@ export function applyPose(rest: Joints, pose: BodyPose): Posed {
             ? onTrunk(
                 r.hip.clone().add(new Vector3(out * 0.09, 0.1, 0.03)),
               ).sub(shoulder)
-            : down;
+            : pose.arms.kind === "head"
+              ? headTop.clone().sub(shoulder)
+              : down;
+    const { only = side } = pose.arms;
+    const amount = only === side ? pose.arms.amount : 0;
+    const placed = floor?.hands[side];
     const arm = bend(
       shoulder,
-      shoulder.clone().add(down.lerp(raised, pose.arms.amount)),
+      placed
+        ? handTarget(placed, shoulder.x, out, from)
+        : shoulder.clone().add(down.lerp(raised, amount)),
       upper,
       lower,
-      // 허리에 손을 얹으면 팔꿈치가 옆으로 벌어진다
-      pose.arms.kind === "hips"
-        ? new Vector3(out, 0, -0.6)
-        : new Vector3(out * 0.5, -1, -0.2),
+      placed
+        ? new Vector3(
+            out * placed.elbow.out,
+            placed.elbow.up,
+            placed.elbow.forward,
+          )
+        : // 허리에 손을 얹으면 팔꿈치가 옆으로 벌어진다
+          pose.arms.kind === "hips" || pose.arms.kind === "head"
+          ? new Vector3(out, 0, -0.6)
+          : new Vector3(out * 0.5, -1, -0.2),
     );
 
+    const foreArm = aim(r.elbow, r.wrist, arm.middle, arm.end);
     const put = (part: string, m: Matrix4) => {
       transforms[`${side}.${part}` as Segment] = m;
     };
@@ -188,12 +276,13 @@ export function applyPose(rest: Joints, pose: BodyPose): Posed {
         aim(r.shoulder, r.elbow, shoulder, arm.middle),
       ),
     );
+    put("foreArm", moveSegment(r.elbow, arm.middle, foreArm));
     put(
-      "foreArm",
+      "hand",
       moveSegment(
-        r.elbow,
-        arm.middle,
-        aim(r.elbow, r.wrist, arm.middle, arm.end),
+        r.wrist,
+        arm.end,
+        foreArm.clone().slerp(flatHand(r, out), placed?.flat ?? 0),
       ),
     );
     put("thigh", moveSegment(r.hip, hip, aim(r.hip, r.knee, hip, leg.middle)));
@@ -206,7 +295,8 @@ export function applyPose(rest: Joints, pose: BodyPose): Posed {
       ),
     );
     put("foot", moveSegment(r.ankle, leg.end, heel));
-    put("toes", moveSegment(r.ball, ball, new Quaternion()));
+    // 발등을 바닥에 대면 발가락도 함께 뒤집힌다
+    put("toes", moveSegment(r.ball, ball, toes));
     return {
       shoulder,
       elbow: arm.middle,

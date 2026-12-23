@@ -2,15 +2,20 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { EXERCISES, getExercise, type ExerciseConfig } from "@repo/core";
 
+/** 멘트와 음성 폴더의 이름 */
+export type CoachId = "pt" | "busan" | "calm";
+/** 시범 영상과 그림의 이름 */
+export type CharacterId = "character1" | "character2" | "character3";
+
 /**
  * 이번 운동 도메인 상태 — 라우트를 건너 유지 (TRD-FE §3.2).
  * 선택값(닉네임·코치·종목)+세트 결과를 localStorage에 영속(persist)해 새로고침에도 단계 유지.
  * (모델·오디오 같은 리소스는 도메인이 아니라 shared/lib 인프라 — 여기 두지 않는다.)
  */
 export interface WorkoutCoach {
-  id: "pt" | "busan";
+  id: CoachId;
   /** 불투명·고정 id — 특징(이름·사투리·외형)이 바뀌어도 불변. 정체성은 시범 매니페스트에 (spec §4) */
-  characterId: "character1" | "character2";
+  characterId: CharacterId;
   name: string;
   emoji: string;
 }
@@ -24,6 +29,8 @@ export interface SetPoint {
 export interface SetResult {
   reps: number;
   targetReps: number;
+  /** 버티는 운동은 초로 센다. 예전에 저장한 결과에는 없다 */
+  unit?: "회" | "초";
   quality: number; // 자세 정확도 %
   durationLabel: string;
   liveCaption: string;

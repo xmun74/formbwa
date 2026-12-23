@@ -1,4 +1,4 @@
-import type { ExerciseConfig } from "../exercise";
+import type { StandingExercise } from "../exercise";
 
 /**
  * 런지 판정 설정. 제자리에서 다리를 벌린 채 하는 런지와 앞으로 내딛는 런지를 함께 센다.
@@ -15,6 +15,8 @@ import type { ExerciseConfig } from "../exercise";
  */
 export const LUNGE = {
   id: "lunge",
+  target: { count: 15, unit: "회" },
+  setup: { view: "side", start: "standing" },
   rep: {
     joints: ["hip", "knee", "ankle"],
     side: "both",
@@ -94,4 +96,4 @@ export const LUNGE = {
       ],
     },
   ],
-} as const satisfies ExerciseConfig;
+} as const satisfies StandingExercise;

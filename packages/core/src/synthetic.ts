@@ -4,6 +4,7 @@
  */
 import type { JudgeEventType, Landmark, PoseFrame } from "./types";
 
+/** 서서 하는 운동에 쓰는 관절점 */
 const JOINTS = [11, 12, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
 const WORLD_JOINTS = [11, 12, 23, 24];
 
@@ -14,9 +15,11 @@ export interface SyntheticClip {
   yaw: number;
   /** 나와야 하는 결함. 빈 배열이면 정상, null이면 세면 안 되는 동작 */
   expected: JudgeEventType[] | null;
-  /** 가장 낮은 자세의 실제 값. 두 발을 앞뒤로 벌린 운동은 앞다리 기준 */
-  truth: { shin: number; thigh: number; trunk: number; kneePastToe: number };
+  /** 가장 낮은 자세의 실제 값. 두 발을 앞뒤로 벌린 운동은 앞다리 기준. 서서 하는 운동에만 있다 */
+  truth?: { shin: number; thigh: number; trunk: number; kneePastToe: number };
   aspectRatio: number;
+  /** 저장한 관절점의 번호. 없으면 서서 하는 운동의 관절점 */
+  joints?: number[];
   /** [시각ms, 관절점마다 x·y(만분율)·가시성(%), 3D 관절점마다 x·z(mm)] */
   frames: number[][];
 }
@@ -25,9 +28,10 @@ const EMPTY: Landmark = { x: 0, y: 0, z: 0, visibility: 0 };
 
 /** 저장 형식 → 판정 엔진이 읽는 프레임 */
 export function decodeClip(clip: SyntheticClip): PoseFrame[] {
+  const { joints = JOINTS } = clip;
   return clip.frames.map(([timestampMs, ...values]) => {
     const landmarks = Array.from({ length: 33 }, () => EMPTY);
-    JOINTS.forEach((joint, i) => {
+    joints.forEach((joint, i) => {
       const [x, y, visibility] = values.slice(i * 3) as [
         number,
         number,
@@ -42,7 +46,7 @@ export function decodeClip(clip: SyntheticClip): PoseFrame[] {
     });
     const worldLandmarks = Array.from({ length: 33 }, () => EMPTY);
     WORLD_JOINTS.forEach((joint, i) => {
-      const [x, z] = values.slice(JOINTS.length * 3 + i * 2) as [
+      const [x, z] = values.slice(joints.length * 3 + i * 2) as [
         number,
         number,
       ];

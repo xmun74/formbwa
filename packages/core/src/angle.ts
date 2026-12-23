@@ -3,7 +3,7 @@
  * 랜드마크는 x·y가 각각 화면 너비·높이로 나뉜 값이라, x에 화면 비율(가로/세로)을 곱해
  * 두 축의 단위를 맞춘 뒤 각도를 잰다. (원근 보정은 캘리브 대비 상대값으로 §5.3)
  */
-import type { ExerciseConfig } from "./exercise";
+import type { StandingExercise } from "./exercise";
 import { readBody } from "./posture";
 import {
   LM,
@@ -104,7 +104,7 @@ function readLeg(
  */
 export function extractFeatures(
   frame: PoseFrame,
-  exercise: ExerciseConfig,
+  exercise: StandingExercise,
   minVisibility = 0.5,
 ): PoseFeatures | null {
   const lm = frame.landmarks;

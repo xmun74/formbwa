@@ -4,7 +4,7 @@
  * 조건(엉덩이가 내려간다 · 두 무릎이 함께 굽는다 · 발이 제자리에 있다 · 두 발이
  * 나란하다)을 함께 본다.
  */
-import type { ExerciseConfig } from "./exercise";
+import type { StandingExercise } from "./exercise";
 import { median } from "./posture";
 import type { Leg, PoseFeatures } from "./types";
 
@@ -18,7 +18,7 @@ const footShift = (from: Leg, to: Leg): number =>
 export function passesMotionGuard(
   rep: PoseFeatures[],
   lead: PoseFeatures[],
-  exercise: ExerciseConfig,
+  exercise: StandingExercise,
   baseline: number,
 ): boolean {
   const { guard } = exercise.rep;

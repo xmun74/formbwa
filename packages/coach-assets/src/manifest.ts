@@ -18,5 +18,9 @@ export const generateManifest = (
       if (files.includes(file)) (videos[characterId] ??= {})[exerciseId] = file;
     }
   }
-  return { characters, videos };
+  // 몸 비율처럼 영상을 만들 때만 쓰는 값은 웹에 내보내지 않는다
+  const names = Object.entries(characters).map(
+    ([id, { displayName }]) => [id, { displayName }] as const,
+  );
+  return { characters: Object.fromEntries(names), videos };
 };

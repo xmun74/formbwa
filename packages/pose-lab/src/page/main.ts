@@ -18,7 +18,14 @@ import {
 import { timeline, type BodyId, type Clip } from "../clips";
 import { MOTIONS } from "../motions";
 import { mirrorPose } from "../pose";
-import { applyPose, legLengths, measureTruth, type Truth } from "../skeleton";
+import {
+  applyPose,
+  bodyLengths,
+  measureTruth,
+  type Joints,
+  type Posed,
+  type Truth,
+} from "../skeleton";
 import { loadBody, type Body } from "./body";
 
 const WIDTH = 640;
@@ -93,33 +100,43 @@ async function newLandmarker() {
   return landmarker;
 }
 
+/** 바닥을 짚은 몸의 앞뒤 가운데. 서 있으면 0 */
+function middleOf({ neck, left, right }: Joints): number {
+  const ends = [neck.z, left.ankle.z, right.ankle.z];
+  const middle = (Math.max(...ends) + Math.min(...ends)) / 2;
+  return Math.abs(neck.z - left.ankle.z) > 0.5 ? middle : 0;
+}
+
 async function record(clip: Clip): Promise<Recording> {
   const { mesh, rest, setPose } = await getBody(clip.body);
   const action = MOTIONS[clip.exerciseId].cases[clip.caseId]!;
-  const legs = legLengths(rest);
+  const lengths = bodyLengths(rest);
 
   scene.add(mesh);
   mesh.rotation.y =
     ((clip.facing === "right" ? 1 : -1) * clip.yaw * Math.PI) / 180;
   camera.position.set(0, clip.camera.height, clip.camera.distance);
-  camera.lookAt(0, 0.85, 0);
+  camera.lookAt(0, clip.camera.lookAt, 0);
+  // 엎드린 몸은 앞뒤로 길어, 몸의 가운데를 화면 가운데에 둔다
+  const start = applyPose(rest, action.pose(0, lengths)).joints;
+  const end = applyPose(rest, action.pose(1, lengths)).joints;
+  const middle = (middleOf(start) + middleOf(end)) / 2;
+  mesh.position.set(
+    -Math.sin(mesh.rotation.y) * middle,
+    0,
+    -Math.cos(mesh.rotation.y) * middle,
+  );
 
   const model = await newLandmarker();
   const frames: Recording["frames"] = [];
   let missed = 0;
-  let lowest = { k: -1, truth: {} as Truth, still: "" };
+  let lowest: { k: number; posed: Posed } | undefined;
   for (const { timestampMs, k } of timeline(action)) {
-    const pose = action.pose(k, legs);
+    const pose = action.pose(k, lengths);
     const posed = applyPose(rest, clip.mirrored ? mirrorPose(pose) : pose);
     setPose(posed);
     renderer.render(scene, camera);
-    if (k > lowest.k) {
-      lowest = {
-        k,
-        truth: measureTruth(posed.joints),
-        still: canvas.toDataURL("image/jpeg", 0.8),
-      };
-    }
+    if (k > (lowest?.k ?? -1)) lowest = { k, posed };
     const { landmarks, worldLandmarks } = model.detectForVideo(
       canvas,
       timestampMs,
@@ -134,8 +151,12 @@ async function record(clip: Clip): Promise<Recording> {
       missed++;
     }
   }
+  const { posed } = lowest!;
+  setPose(posed);
+  renderer.render(scene, camera);
+  const still = canvas.toDataURL("image/jpeg", 0.8);
   scene.remove(mesh);
-  return { frames, missed, truth: lowest.truth, still: lowest.still };
+  return { frames, missed, truth: measureTruth(posed.joints), still };
 }
 
 declare global {

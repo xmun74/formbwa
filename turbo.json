@@ -7,7 +7,8 @@
     "TYPECAST_API_KEY",
     "COACH",
     "FORCE",
-    "CHROME_PATH"
+    "CHROME_PATH",
+    "HF_TOKEN"
   ],
   "tasks": {
     "build": {

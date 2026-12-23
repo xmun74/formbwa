@@ -1,18 +1,32 @@
 import { describe, expect, it } from "vitest";
-import lunge from "./__fixtures__/synthetic/lunge.json";
-import squat from "./__fixtures__/synthetic/squat.json";
 import { EXERCISES, type ExerciseId } from "./exercises";
 import { runPipeline } from "./pipeline";
 import { scoreClip } from "./score";
 import { decodeClip, type SyntheticClip } from "./synthetic";
 import type { PoseFrame } from "./types";
 
-const CLIPS: Record<ExerciseId, unknown> = { squat, lunge };
+declare global {
+  interface ImportMeta {
+    glob: (
+      pattern: string,
+      options: { eager: true; import: "default" },
+    ) => Record<string, unknown>;
+  }
+}
+
+/** 파일이 커서, 타입 검사가 내용을 읽지 않도록 import 문을 쓰지 않는다 */
+const FILES = import.meta.glob("./__fixtures__/synthetic/*.json", {
+  eager: true,
+  import: "default",
+});
+const clipsOf = (exerciseId: ExerciseId) =>
+  FILES[`./__fixtures__/synthetic/${exerciseId}.json`] as SyntheticClip[];
+const lunge = clipsOf("lunge");
 
 /**
  * 아직 틀리는 것들. 고치면 여기서 지운다. 새로 틀리는 것이 생기면 테스트가 실패한다.
  */
-const KNOWN: Record<ExerciseId, Record<string, string>> = {
+const KNOWN: Partial<Record<ExerciseId, Record<string, string>>> = {
   squat: {
     // 실제로 다리 길이의 18%만 넘은 경계 자세. 기준은 20%
     "knee_forward/womanA/90r": "놓침 knee_over_toe",
@@ -43,12 +57,38 @@ const KNOWN: Record<ExerciseId, Record<string, string>> = {
       "shallow_half/manB/90l",
     ].map((id) => [id, "놓침 rep_counted, 놓침 knee_shallow"]),
   ]) as Record<string, string>,
+  pushup: {
+    // 어깨가 10%도 내려가지 않아, 골반만 들썩이는 동작과 구분하지 못한다
+    "shallow/womanA/60l": "놓침 rep_counted, 놓침 elbow_shallow",
+    "shallow/womanB/90l": "놓침 rep_counted, 놓침 elbow_shallow",
+  },
+  "mountain-climber": {
+    // 먼 쪽 다리는 앞다리에 가려, 무릎을 조금 당기면 움직인 것이 거의 보이지 않는다
+    "shallow/manA/45r": "놓침 rep_counted, 놓침 knee_shallow",
+    "shallow/manB/75r": "놓침 rep_counted, 놓침 knee_shallow",
+    "shallow_half/womanA/75r": "놓침 rep_counted, 놓침 knee_shallow",
+    "shallow_half/womanB/45r": "놓침 rep_counted, 놓침 knee_shallow",
+    // 45°에서는 당긴 정도가 실제보다 크게 보인다
+    "shallow/manB/45l": "놓침 knee_shallow",
+    "shallow_half/womanA/45l": "놓침 knee_shallow",
+  },
+  burpee: {
+    // 45°에서 반쯤 뻗은 다리가 더 펴진 것으로 보인다
+    "half_kick/manB/45l": "놓침 no_plank",
+  },
+  "neck-shoulder": {
+    // 17°만 기울이면 가만히 서 있을 때의 흔들림과 구분되지 않는다
+    "shallow/womanA/0l": "놓침 rep_counted, 놓침 neck_shallow",
+    "shallow/manA/5r": "놓침 rep_counted, 놓침 neck_shallow",
+    "shallow/manA/10l": "놓침 rep_counted, 놓침 neck_shallow",
+    "shallow/manB/10r": "놓침 rep_counted, 놓침 neck_shallow",
+  },
 };
 
 describe.each(Object.keys(EXERCISES) as ExerciseId[])(
   "가상 촬영본: %s",
   (exerciseId) => {
-    const clips = CLIPS[exerciseId] as SyntheticClip[];
+    const clips = clipsOf(exerciseId);
     const results = clips.map((clip) => scoreClip(exerciseId, clip));
 
     it.each(["tune", "check"] as const)("%s: 정답과 판정이 같다", (split) => {
@@ -65,7 +105,7 @@ describe.each(Object.keys(EXERCISES) as ExerciseId[])(
           ]),
       );
       const known = Object.fromEntries(
-        Object.entries(KNOWN[exerciseId]).filter(([id]) =>
+        Object.entries(KNOWN[exerciseId] ?? {}).filter(([id]) =>
           inSplit.some((r) => r.id === id),
         ),
       );
@@ -83,8 +123,7 @@ describe.each(Object.keys(EXERCISES) as ExerciseId[])(
 );
 
 describe("런지를 이어서 할 때", () => {
-  const find = (id: string) =>
-    decodeClip((lunge as SyntheticClip[]).find((c) => c.id === id)!);
+  const find = (id: string) => decodeClip(lunge.find((c) => c.id === id)!);
   /** 여러 촬영본을 시간 순서로 잇는다 */
   const join = (parts: PoseFrame[][]) => {
     let end = 0;
@@ -122,14 +161,12 @@ describe("런지를 이어서 할 때", () => {
   it.each([1, 2, 3, 4])(
     "다리를 벌리고 %i번 멈출 만큼 서 있다가 돌아오면 세지 않는다",
     (holds) => {
-      const stances = (lunge as SyntheticClip[]).filter((c) =>
+      const stances = lunge.filter((c) =>
         /^(good|good_short|good_long|shallow)\//.test(c.id),
       );
       const counted = stances.filter(({ id }) => {
         const body = id.split("/")[1]!;
-        const step = (lunge as SyntheticClip[]).find((c) =>
-          c.id.startsWith(`good_step/${body}/`),
-        )!;
+        const step = lunge.find((c) => c.id.startsWith(`good_step/${body}/`))!;
         const standing = decodeClip(step).slice(0, LEAD);
         const stance = find(id).slice(0, LEAD);
         const held = Array.from({ length: holds }, () => stance);

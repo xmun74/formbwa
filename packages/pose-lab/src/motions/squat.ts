@@ -107,5 +107,14 @@ const cases: Record<string, Case> = {
   })),
 };
 
-/** 시범은 기존 모션 파일(`3d-assets/motions/squat.fbx`)을 쓴다 */
-export const SQUAT_MOTION: ExerciseMotion = { cases, mirrored: false };
+/** Mixamo 캐릭터의 시범은 기존 모션 파일(`3d-assets/motions/squat.fbx`)을 쓴다 */
+export const SQUAT_MOTION: ExerciseMotion = {
+  cases,
+  mirrored: false,
+  demo: {
+    down: 1.8,
+    up: 1.5,
+    pose: (k, legs) =>
+      squatPose({ shin: 30, thigh: 3, trunk: 32, heel: 0 }, k, legs),
+  },
+};

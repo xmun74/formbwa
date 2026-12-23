@@ -1,4 +1,32 @@
 {
-  "character1": { "displayName": "열정 PT쌤" },
-  "character2": { "displayName": "부산 코치" }
+  "character1": {
+    "displayName": "열정 PT쌤",
+    "proportions": {
+      "trunk": 0.522,
+      "upperArm": 0.301,
+      "foreArm": 0.307,
+      "foot": 0.167,
+      "ankle": 0.137
+    }
+  },
+  "character2": {
+    "displayName": "부산 코치",
+    "proportions": {
+      "trunk": 0.736,
+      "upperArm": 0.343,
+      "foreArm": 0.381,
+      "foot": 0.215,
+      "ankle": 0.222
+    }
+  },
+  "character3": {
+    "displayName": "차분한 홈트쌤",
+    "proportions": {
+      "trunk": 0.626,
+      "upperArm": 0.324,
+      "foreArm": 0.297,
+      "foot": 0.137,
+      "ankle": 0.102
+    }
+  }
 }

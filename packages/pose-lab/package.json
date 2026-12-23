@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./detect": "./src/detect.ts",
     "./motions": "./src/motions/index.ts"
   },
   "scripts": {

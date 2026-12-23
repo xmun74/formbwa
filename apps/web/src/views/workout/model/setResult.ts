@@ -1,4 +1,4 @@
-import type { FaultRule } from "@repo/core";
+import type { ExerciseConfig, FaultRule } from "@repo/core";
 import type { SetResult } from "@/entities/workout";
 
 function formatDuration(ms: number): string {
@@ -11,7 +11,7 @@ function formatDuration(ms: number): string {
 interface BuildArgs {
   reps: number;
   goodReps: number;
-  targetReps: number;
+  target: ExerciseConfig["target"];
   /** 운동 설정의 결함 목록 — 이름과 심각도를 여기서 읽는다 */
   faults: readonly FaultRule[];
   faultCounts: Record<string, number>;
@@ -26,7 +26,7 @@ interface BuildArgs {
 export function buildSetResult({
   reps,
   goodReps,
-  targetReps,
+  target,
   faultCounts,
   durationMs,
   faults,
@@ -43,10 +43,11 @@ export function buildSetResult({
     .sort((a, b) => b.count - a.count)
     .slice(0, 2);
 
+  const holding = target.unit === "초";
   const coachComment =
     reps === 0
-      ? "이번엔 한 개도 못 셌네요. 카메라 배치를 확인하고 다시 해봐요!"
-      : `${reps}개 완주! ${
+      ? `이번엔 ${holding ? "1초도" : "한 개도"} 못 셌네요. 카메라 배치를 확인하고 다시 해봐요!`
+      : `${reps}${holding ? "초 버티기" : "개"} 완주! ${
           quality >= 80
             ? "폼이 아주 좋았어요."
             : "다음 세트엔 지적 포인트만 조금 더 신경 써봐요."
@@ -54,7 +55,8 @@ export function buildSetResult({
 
   return {
     reps,
-    targetReps,
+    targetReps: target.count,
+    unit: target.unit,
     quality,
     durationLabel: formatDuration(durationMs),
     liveCaption: "",

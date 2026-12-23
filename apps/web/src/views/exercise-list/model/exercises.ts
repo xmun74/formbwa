@@ -16,7 +16,7 @@ export interface Exercise {
 export interface ExerciseCategory {
   id: string;
   name: string;
-  /** 카테고리 옆 회색 라벨 ("몸풀기", "지금 가능") */
+  /** 카테고리 옆 회색 라벨 ("몸풀기") */
   note?: string;
   exercises: Exercise[];
 }
@@ -60,7 +60,6 @@ const CATEGORIES: (Omit<ExerciseCategory, "exercises"> & {
   {
     id: "lower",
     name: "하체",
-    note: "지금 가능",
     exercises: [
       {
         id: "squat",
@@ -104,6 +103,6 @@ export const EXERCISE_CATEGORIES: ExerciseCategory[] = CATEGORIES.map(
 
 export const ALL_EXERCISES = EXERCISE_CATEGORIES.flatMap((c) => c.exercises);
 
-/** 기본 선택 종목 — 첫 번째 "가능" 종목 (스쿼트). 목록은 항상 비어있지 않다. */
+/** 기본 선택 종목 — 첫 번째 "가능" 종목. 목록은 항상 비어있지 않다. */
 export const DEFAULT_EXERCISE: Exercise =
   ALL_EXERCISES.find((e) => e.status === "ready") ?? ALL_EXERCISES[0]!;

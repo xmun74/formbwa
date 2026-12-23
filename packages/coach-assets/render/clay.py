@@ -26,7 +26,7 @@ RIG, CLIP, OUT_PATH = argv[0], argv[1], argv[2]
 # ===== 튜닝 노브 =====
 RES_X, RES_Y = 1280, 800
 FPS = 30  # 숫자로 적은 동작은 파일에 적힌 값을 쓴다
-SAMPLES = int(os.environ.get("SAMPLES", "48"))
+SAMPLES = int(os.environ.get("SAMPLES", "16"))  # 48과 눈으로 구분되지 않고 두 배 빠르다
 CLAY_ROUGHNESS = 0.75
 CLAY_SSS = 0.15
 BUMP_SCALE = 28.0
@@ -61,6 +61,7 @@ if CLIP.endswith(".json"):
         motion = json.load(f)
     order = motion["order"]
     FPS = motion["fps"]
+    VIEW_ANGLE_DEG = motion.get("view", VIEW_ANGLE_DEG)
     apply_motion(rig_arm, motion["poses"])
     rig_arm.data.pose_position = "POSE"
 else:

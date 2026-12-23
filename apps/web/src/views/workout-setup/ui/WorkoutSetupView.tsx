@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Button, Field, Input } from "@repo/ui";
-import { useWorkoutStore } from "@/entities/workout";
+import { useExerciseConfig, useWorkoutStore } from "@/entities/workout";
 import { ROUTES } from "@/shared/config";
 import { preloadCoachAudio } from "@/shared/lib/audio";
 import { primeSpeech } from "@/shared/lib/speech";
 import { AppShell } from "@/shared/ui/app-shell";
 import { COACHES, DEFAULT_COACH, type Coach } from "../model/coaches";
-import { SETUP_STEPS } from "../model/setup";
+import { setupSteps } from "../model/setup";
 import { CoachCard } from "./CoachCard";
 
 /**
@@ -19,6 +19,7 @@ import { CoachCard } from "./CoachCard";
 export function WorkoutSetupView() {
   const [nickname, setNickname] = useState("");
   const [coachId, setCoachId] = useState<Coach["id"]>(DEFAULT_COACH.id);
+  const exercise = useExerciseConfig();
   const setStoreNickname = useWorkoutStore((s) => s.setNickname);
   const setStoreCoach = useWorkoutStore((s) => s.setCoach);
   const resetSetNo = useWorkoutStore((s) => s.resetSetNo);
@@ -67,7 +68,7 @@ export function WorkoutSetupView() {
 
           <div className="mt-7">
             <div className="text-base font-bold">코치를 골라주세요</div>
-            <div className="mt-3 grid grid-cols-2 gap-3.5">
+            <div className="mt-3 grid grid-cols-2 gap-3.5 sm:grid-cols-3">
               {COACHES.map((c) => (
                 <CoachCard
                   key={c.id}
@@ -84,7 +85,7 @@ export function WorkoutSetupView() {
         <aside className="border-line bg-surface rounded-2xl border p-7">
           <h2 className="text-lg font-bold">셋업 안내</h2>
           <ol className="mt-5 flex flex-col gap-5">
-            {SETUP_STEPS.map((step, i) => (
+            {setupSteps(exercise.setup).map((step, i) => (
               <li key={step.title} className="flex gap-3.5">
                 <span className="bg-brand-100 text-brand-700 grid size-7 shrink-0 place-items-center rounded-lg text-base font-bold">
                   {i + 1}

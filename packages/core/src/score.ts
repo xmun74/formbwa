@@ -2,7 +2,7 @@
  * 가상 촬영본 채점 — 정답과 판정을 비교해 놓친 것과 잘못 지적한 것을 나눠 센다.
  * 놓치면 잘못된 자세를 계속하게 되고, 잘못 지적하면 코치를 믿지 못하게 되므로 합치지 않는다.
  */
-import type { ExerciseConfig } from "./exercise";
+import { isStanding, type ExerciseConfig } from "./exercise";
 import { EXERCISES, type ExerciseId } from "./exercises";
 import { runPipeline } from "./pipeline";
 import { decodeClip, type SyntheticClip } from "./synthetic";
@@ -23,9 +23,9 @@ export function scoreClip(
   const exercise: ExerciseConfig = EXERCISES[exerciseId];
   // 다리를 벌린 채 시작하는 촬영본에는 앱이 재는 똑바로 선 자세가 없다
   const baseline =
-    exercise.rep.stanceRange === undefined
-      ? undefined
-      : exercise.rep.defaultBaseline;
+    isStanding(exercise) && exercise.rep.stanceRange !== undefined
+      ? exercise.rep.defaultBaseline
+      : undefined;
   const found = new Set(
     runPipeline(exercise, decodeClip(clip), {
       baseline,

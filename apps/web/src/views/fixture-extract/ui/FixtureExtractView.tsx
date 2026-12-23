@@ -4,8 +4,10 @@ import { useRef, useState } from "react";
 import {
   estimateBaseline,
   EXERCISES,
+  isStanding,
   LM,
   runPipeline,
+  type ExerciseConfig,
   type ExerciseId,
   type JudgeEvent,
   type PoseFrame,
@@ -37,7 +39,8 @@ type Phase = "idle" | "extracting" | "done";
 interface Result {
   frames: PoseFrame[];
   events: JudgeEvent[];
-  baseline: number;
+  /** 서 있는 자세를 재는 운동에만 있다 */
+  baseline?: number;
   exerciseId: ExerciseId;
 }
 
@@ -173,8 +176,10 @@ export function FixtureExtractView() {
         setPhase("idle");
         return;
       }
-      const exercise = EXERCISES[exerciseId];
-      const baseline = estimateBaseline(exercise, frames);
+      const exercise: ExerciseConfig = EXERCISES[exerciseId];
+      const baseline = isStanding(exercise)
+        ? estimateBaseline(exercise, frames)
+        : undefined;
       const events = runPipeline(exercise, frames, { baseline });
       setResult({ frames, events, baseline, exerciseId });
       setPhase("done");
@@ -188,7 +193,7 @@ export function FixtureExtractView() {
       note,
       // 회귀 하네스(Fixture)가 바로 읽는 키. 캘리브값을 박제해 결정론 유지.
       exerciseId: result.exerciseId,
-      baseline: Math.round(result.baseline),
+      baseline: result.baseline && Math.round(result.baseline),
       // ↓ 출처 추적용 메타 (하네스는 무시). expect는 촬영 의도를 알고 손으로 추가.
       sourceFile: fileName,
       capturedFps: fps,
@@ -314,9 +319,10 @@ export function FixtureExtractView() {
         <div className="border-line bg-surface mt-5 rounded-2xl border p-5">
           <h2 className="text-lg font-bold">3. 파이프라인 미리보기</h2>
           <p className="text-ink-soft mt-1 text-sm">
-            프레임 {result.frames.length}개 · 추정 기준값{" "}
-            {Math.round(result.baseline)}° · 반복{" "}
-            <b className="text-ink">{reps}회</b>
+            프레임 {result.frames.length}개
+            {result.baseline &&
+              ` · 추정 기준값 ${Math.round(result.baseline)}°`}{" "}
+            · 반복 <b className="text-ink">{reps}회</b>
           </p>
           <table className="mt-3 w-full max-w-sm text-sm">
             <tbody>

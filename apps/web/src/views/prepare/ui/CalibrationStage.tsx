@@ -1,8 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { baselineFromSamples, type PoseFeatures } from "@repo/core";
-import { useExerciseConfig, useWorkoutStore } from "@/entities/workout";
+import {
+  baselineFromSamples,
+  extractFeatures,
+  type PoseFrame,
+  type StandingExercise,
+} from "@repo/core";
+import { useWorkoutStore } from "@/entities/workout";
 import { useCameraPose } from "@/shared/lib/pose";
 import { ExitGuard } from "@/shared/ui/exit-guard";
 
@@ -14,17 +19,26 @@ const MIN_SAMPLES = 5;
  * 카메라는 돌지만 화면엔 링만 보인다(비디오는 숨김, 판독용). 완료/건너뛰기 → /workout.
  * 측정이 충분치 않으면(카메라 거부 등) 저장하지 않고 넘어간다 → /workout이 기본값 사용.
  */
-export function CalibrationStage({ onNext }: { onNext: () => void }) {
-  const exercise = useExerciseConfig();
+export function CalibrationStage({
+  exercise,
+  onNext,
+}: {
+  exercise: StandingExercise;
+  onNext: () => void;
+}) {
   const setBaseline = useWorkoutStore((s) => s.setBaseline);
   const samplesRef = useRef<number[]>([]);
   const doneRef = useRef(false);
   const [progress, setProgress] = useState(0);
 
-  const onFeatures = useCallback((f: PoseFeatures) => {
-    samplesRef.current.push(f.angle);
-  }, []);
-  const { videoRef } = useCameraPose({ exercise, onFeatures });
+  const onFrame = useCallback(
+    (frame: PoseFrame) => {
+      const features = extractFeatures(frame, exercise);
+      if (features) samplesRef.current.push(features.angle);
+    },
+    [exercise],
+  );
+  const { videoRef } = useCameraPose({ onFrame });
 
   const finish = useCallback(() => {
     if (doneRef.current) return;

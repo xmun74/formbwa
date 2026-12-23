@@ -27,8 +27,8 @@ export function SummaryView() {
   const items = [
     {
       icon: <RotateCcw className="size-5" />,
-      label: "완료 횟수",
-      value: `${result.reps} / ${result.targetReps}회`,
+      label: result.unit === "초" ? "버틴 시간" : "완료 횟수",
+      value: `${result.reps} / ${result.targetReps}${result.unit ?? "회"}`,
     },
     {
       icon: <Trophy className="size-5" />,
@@ -125,7 +125,8 @@ export function SummaryView() {
                   key={p.label}
                   className={`${POINT_CLASS[p.tone]} rounded-full px-3 py-1.5 text-sm font-semibold`}
                 >
-                  {p.label} ({p.count}회)
+                  {p.label} ({p.count}
+                  {result.unit ?? "회"})
                 </span>
               ))}
             </div>

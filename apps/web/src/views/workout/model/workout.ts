@@ -2,9 +2,6 @@
 export const DARK_STRIPE =
   "bg-[repeating-linear-gradient(135deg,var(--color-dark-surface)_0_16px,var(--color-dark-canvas)_16px_32px)]";
 
-/** 한 세트 목표 횟수. HUD 카운트다운·요약 목표치가 공유하는 단일 소스. */
-export const SET_TARGET_REPS = 15;
-
 /** 남은 횟수가 이 값 이하면 HUD에서 카운트다운을 강조한다. */
 export const COUNTDOWN_FROM = 5;
 

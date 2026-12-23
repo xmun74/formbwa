@@ -6,9 +6,11 @@
     "test": "vitest run",
     "lint": "eslint src --max-warnings 0",
     "check-types": "tsc --noEmit",
+    "character": "tsx src/character.ts",
     "render-demos": "tsx src/build.ts"
   },
   "dependencies": {
+    "@gradio/client": "^2.9.0",
     "@repo/core": "workspace:^",
     "@repo/pose-lab": "workspace:^"
   },

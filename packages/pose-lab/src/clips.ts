@@ -18,7 +18,7 @@ export interface Clip {
   facing: "left" | "right";
   /** 좌우를 바꿔 찍는다 (런지는 앞에 둔 발이 바뀐다) */
   mirrored: boolean;
-  camera: { height: number; distance: number };
+  camera: { height: number; distance: number; lookAt: number };
   /** tune은 기준값을 정할 때, check는 정한 뒤 확인할 때만 쓴다 */
   split: "tune" | "check";
 }
@@ -29,7 +29,7 @@ const BODIES: { body: BodyId; split: Clip["split"] }[] = [
   { body: "womanB", split: "check" },
   { body: "manB", split: "check" },
 ];
-const YAWS = [45, 60, 75, 90];
+const STANDING_CAMERA = { yaws: [45, 60, 75, 90], lookAt: 0.85 };
 /** 책상 위 노트북과 낮은 탁자 위 노트북 */
 const CAMERAS = [
   { height: 1.0, distance: 2.6 },
@@ -38,11 +38,12 @@ const CAMERAS = [
 
 /** 모든 동작 × 몸을 방향 2개씩으로 찍는다. 방향은 돌아가며 골고루 배정한다 */
 export function listClips(exerciseId: ExerciseId): Clip[] {
-  const { cases, mirrored } = MOTIONS[exerciseId];
+  const { cases, mirrored, camera } = MOTIONS[exerciseId];
+  const { yaws, lookAt } = camera ?? STANDING_CAMERA;
   return Object.keys(cases).flatMap((caseId, c) =>
     BODIES.flatMap(({ body, split }, b) =>
       [0, 1].map((n): Clip => {
-        const yaw = YAWS[(c + b + n * 2) % YAWS.length]!;
+        const yaw = yaws[(c + b + n * 2) % yaws.length]!;
         const facing = (c + n) % 2 === 0 ? "right" : "left";
         return {
           id: `${caseId}/${body}/${yaw}${facing[0]}`,
@@ -52,7 +53,7 @@ export function listClips(exerciseId: ExerciseId): Clip[] {
           yaw,
           facing,
           mirrored: mirrored && (b + n) % 2 === 1,
-          camera: CAMERAS[(b + n) % CAMERAS.length]!,
+          camera: { ...CAMERAS[(b + n) % CAMERAS.length]!, lookAt },
           split,
         };
       }),
@@ -70,14 +71,15 @@ const FPS = 20;
 export function timeline({
   down,
   up,
-}: Pick<Action, "down" | "up">): { timestampMs: number; k: number }[] {
-  const total = LEAD + down + HOLD + up + TAIL;
+  hold = HOLD,
+}: Pick<Action, "down" | "up" | "hold">): { timestampMs: number; k: number }[] {
+  const total = LEAD + down + hold + up + TAIL;
   return Array.from({ length: Math.round(total * FPS) }, (_, i) => {
     const t = i / FPS;
     const k =
-      t < LEAD + down + HOLD
+      t < LEAD + down + hold
         ? ease((t - LEAD) / down)
-        : 1 - ease((t - LEAD - down - HOLD) / up);
+        : 1 - ease((t - LEAD - down - hold) / up);
     return { timestampMs: Math.round(t * 1000), k };
   });
 }

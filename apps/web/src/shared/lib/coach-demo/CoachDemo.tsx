@@ -4,11 +4,14 @@ import { useEffect, useState, type ReactNode } from "react";
 import { loadDemoManifest, resolveDemoVideo } from "./manifest";
 
 /**
- * 시범 재생 속도 (적지 않으면 1). 스쿼트는 모션 파일이 1초 안에 내려가 `tempo_too_fast`
+ * 시범 재생 속도 (적지 않으면 1). 모션 파일로 만든 스쿼트는 1초 안에 내려가 `tempo_too_fast`
  * 기준보다 빠르다. 시범을 따라 한 사람이 "너무 빠름"을 듣지 않게 늦춘다.
  * 숫자로 적은 동작은 처음부터 알맞은 빠르기로 만든다.
  */
-const PLAYBACK_RATES: Record<string, number> = { squat: 0.6 };
+const PLAYBACK_RATES: Record<string, number> = {
+  "character1-squat": 0.6,
+  "character2-squat": 0.6,
+};
 
 /**
  * 코치 시범 루프. characterId×exerciseId로 매니페스트에서 mp4를 골라 <video> 재생한다.
@@ -46,7 +49,7 @@ export function CoachDemo({
       ref={(video) => {
         if (!video) return;
         // 영상을 불러올 때 playbackRate가 default 값으로 돌아가므로 default도 바꾼다
-        const rate = PLAYBACK_RATES[exerciseId] ?? 1;
+        const rate = PLAYBACK_RATES[`${characterId}-${exerciseId}`] ?? 1;
         video.defaultPlaybackRate = video.playbackRate = rate;
       }}
       className={className}

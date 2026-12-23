@@ -1,7 +1,8 @@
 import { statSync } from "node:fs";
 import type { Combo } from "./types";
 
-const mtime = (p: string): number | null => {
+/** 파일이 바뀐 시각. 없으면 null */
+export const mtime = (p: string): number | null => {
   try {
     return statSync(p).mtimeMs;
   } catch {
