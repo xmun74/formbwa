@@ -4,6 +4,7 @@ import type { Coach } from "../model/coaches";
 const ACCENT_BG: Record<Coach["accent"], string> = {
   warm: "bg-coach-warm",
   cool: "bg-coach-cool",
+  fresh: "bg-coach-fresh",
 };
 
 interface CoachCardProps {

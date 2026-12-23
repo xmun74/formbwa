@@ -5,36 +5,26 @@ import type {
   PoseLandmarker,
 } from "@mediapipe/tasks-vision";
 import { useEffect, useRef, useState } from "react";
-import {
-  extractFeatures,
-  LM,
-  type ExerciseConfig,
-  type Landmark,
-  type PoseFeatures,
-  type PoseFrame,
-} from "@repo/core";
+import { LM, type Landmark, type PoseFrame } from "@repo/core";
 import { track } from "@/shared/lib/analytics";
 import { disposePoseModel, preloadPoseModel } from "./poseModel";
 
 export type CameraStatus = "loading" | "ready" | "denied" | "error";
 
 interface UseCameraPoseOptions {
-  /** 어떤 각도로 횟수를 셀지 정하는 운동 설정 */
-  exercise: ExerciseConfig;
-  /** 특징값이 나온 프레임마다 호출 (판정 파이프라인에 투입). 렌더 루프라 setState 남발 금지.
-   *  원본 프레임도 함께 넘겨 배치 게이트(전신 여부) 등에 쓴다. */
-  onFeatures?: (
-    features: PoseFeatures,
-    timestampMs: number,
-    frame: PoseFrame,
-  ) => void;
+  /** 사람을 찾은 프레임마다 호출 (판정 파이프라인에 투입). 렌더 루프라 setState 남발 금지 */
+  onFrame?: (frame: PoseFrame) => void;
   /** 추론 스로틀 (기본 20fps — 렌더 rAF와 분리, TRD-FE §4) */
   fps?: number;
 }
 
-// 오버레이용 골격 연결 (상체 + 양다리)
+// 오버레이용 골격 연결 (상체 + 양팔 + 양다리)
 const CONNECTIONS: [number, number][] = [
   [LM.LEFT_SHOULDER, LM.RIGHT_SHOULDER],
+  [LM.LEFT_SHOULDER, LM.LEFT_ELBOW],
+  [LM.LEFT_ELBOW, LM.LEFT_WRIST],
+  [LM.RIGHT_SHOULDER, LM.RIGHT_ELBOW],
+  [LM.RIGHT_ELBOW, LM.RIGHT_WRIST],
   [LM.LEFT_SHOULDER, LM.LEFT_HIP],
   [LM.RIGHT_SHOULDER, LM.RIGHT_HIP],
   [LM.LEFT_HIP, LM.RIGHT_HIP],
@@ -93,22 +83,16 @@ export const toLandmarks = (points: NormalizedLandmark[]): Landmark[] =>
 
 /**
  * 웹캠 스트림 + MediaPipe 추론 루프. rAF로 돌되 추론은 fps로 스로틀,
- * 매 추론마다 오버레이를 그리고 특징값을 `onFeatures`로 넘긴다.
+ * 매 추론마다 오버레이를 그리고 관절점을 `onFrame`으로 넘긴다.
  * 실제 검증은 웹캠 있는 환경에서.
  */
-export function useCameraPose({
-  exercise,
-  onFeatures,
-  fps = 20,
-}: UseCameraPoseOptions) {
+export function useCameraPose({ onFrame, fps = 20 }: UseCameraPoseOptions) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<CameraStatus>("loading");
 
-  const onFeaturesRef = useRef(onFeatures);
-  onFeaturesRef.current = onFeatures;
-  const exerciseRef = useRef(exercise);
-  exerciseRef.current = exercise;
+  const onFrameRef = useRef(onFrame);
+  onFrameRef.current = onFrame;
   const minInterval = 1000 / fps;
 
   // 새로고침·페이지 이탈 시 WebGL 컨텍스트 반환 — 누적 누수로 점점 느려지는 것 방지.
@@ -140,16 +124,14 @@ export function useCameraPose({
 
       drawOverlay(canvasRef.current, video, lm);
 
-      const frame: PoseFrame = {
+      onFrameRef.current?.({
         landmarks: toLandmarks(lm),
         worldLandmarks:
           result.worldLandmarks?.[0] && toLandmarks(result.worldLandmarks[0]),
         timestampMs: now,
         // 카메라가 요청(640×480)과 다른 해상도를 줄 수 있어 실제 값으로 계산
         aspectRatio: video.videoWidth / video.videoHeight,
-      };
-      const features = extractFeatures(frame, exerciseRef.current);
-      if (features) onFeaturesRef.current?.(features, now, frame);
+      });
     };
 
     const start = async () => {

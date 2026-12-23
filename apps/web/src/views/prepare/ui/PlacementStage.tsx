@@ -1,15 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  isFullBodyInFrame,
-  type PoseFeatures,
-  type PoseFrame,
-} from "@repo/core";
+import { isInPlace, type PoseFrame } from "@repo/core";
 import { useExerciseConfig } from "@/entities/workout";
 import { useCameraPose } from "@/shared/lib/pose";
 import { ExitGuard } from "@/shared/ui/exit-guard";
-import { DARK_STRIPE } from "../model/prepare";
+import { DARK_STRIPE, placementGuide } from "../model/prepare";
 
 const STATUS_TEXT = {
   loading: "카메라 준비 중…",
@@ -29,17 +25,16 @@ export function PlacementStage({ onNext }: { onNext: () => void }) {
   const onNextRef = useRef(onNext);
   onNextRef.current = onNext;
 
-  const onFeatures = useCallback(
-    (_features: PoseFeatures, _t: number, frame: PoseFrame) => {
+  const guide = placementGuide(exercise.setup);
+
+  const onFrame = useCallback(
+    (frame: PoseFrame) => {
       // 같은 값이면 React가 리렌더를 건너뛴다 (매 프레임 setState 비용 없음)
-      setReady(isFullBodyInFrame(frame));
+      setReady(isInPlace(frame, exercise));
     },
-    [],
+    [exercise],
   );
-  const { videoRef, canvasRef, status } = useCameraPose({
-    exercise,
-    onFeatures,
-  });
+  const { videoRef, canvasRef, status } = useCameraPose({ onFrame });
 
   // 전신이 잡힌 동안만 진행바를 채우고, 다 차면 자동 진행. 빠지면 리셋.
   useEffect(() => {
@@ -89,12 +84,12 @@ export function PlacementStage({ onNext }: { onNext: () => void }) {
       </div>
 
       <h2 className="text-dark-ink mt-9 text-2xl font-extrabold">
-        몸 전체가 보이게 서주세요
+        {guide.title}
       </h2>
       <p className="text-dark-ink-soft mt-3 text-center text-base leading-relaxed">
         화면에서 <b className="text-brand-300 font-bold">약 2m</b> 떨어져,
-        <b className="text-brand-300 font-bold">옆모습</b>이 보이게 돌아
-        서주세요.
+        <b className="text-brand-300 font-bold">{guide.view}</b>
+        {guide.action}
         <br />
         머리부터 발끝까지 화면에 들어오면{" "}
         <b className="text-brand-300 font-bold">자동으로 시작</b>해요.
@@ -115,9 +110,7 @@ export function PlacementStage({ onNext }: { onNext: () => void }) {
             </div>
           </>
         ) : (
-          <span className="text-dark-ink-muted text-base">
-            전신이 화면에 들어오면 자동으로 시작해요
-          </span>
+          <span className="text-dark-ink-muted text-base">{guide.waiting}</span>
         )}
       </div>
     </div>

@@ -34,6 +34,7 @@ export const colors = {
   // 액센트·상태 — 스케일 없는 leaf (raw semantic)
   "coach-warm": "#ffe1d6", // 캐릭터 웜
   "coach-cool": "#dcefff", // 캐릭터 쿨
+  "coach-fresh": "#e6f4e4", // 캐릭터 프레시
   "point-coral": "#fdeee9", // 지적 포인트 배경
   "point-coral-ink": "#d0724d", // 지적 포인트 텍스트
   "point-amber": "#fdf6e3", // 주의 포인트 배경

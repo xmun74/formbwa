@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Coach,
+  createCounter,
   DEFAULT_COACH_CONFIG,
+  isStanding,
   judgeRep,
-  RepCounter,
-  type PoseFeatures,
+  type FrameCounter,
+  type PoseFrame,
 } from "@repo/core";
 import {
   displayName,
@@ -28,7 +30,6 @@ import {
   DARK_STRIPE,
   REST_SECONDS,
   SET_END_DELAY_MS,
-  SET_TARGET_REPS,
 } from "../model/workout";
 
 // 실사용 튜닝 (fixture 검증과 별개 — 라이브는 더 자주·바로 교정). core 기본값은 보수적이라 여기서 완화.
@@ -63,21 +64,22 @@ export function WorkoutView() {
   const exercise = useExerciseConfig();
   const setResult = useWorkoutStore((s) => s.setResult);
   const nextSet = useWorkoutStore((s) => s.nextSet);
-  // 표시 이름(비면 "회원"). 운동 중엔 안 바뀌지만 onFeatures 클로저용으로 ref에도 보관
+  // 표시 이름(비면 "회원"). 운동 중엔 안 바뀌지만 onFrame 클로저용으로 ref에도 보관
   const name = displayName(nickname);
   const nameRef = useRef(name);
   nameRef.current = name;
   const panel = `border-dark-line relative overflow-hidden rounded-2xl border ${DARK_STRIPE}`;
 
   // /prepare 캘리브레이션을 건너뛰었으면 운동 설정의 기본값
-  const baseline = measuredBaseline ?? exercise.rep.defaultBaseline;
-  const exerciseRef = useRef(exercise); // onFeatures(deps []) 클로저용
+  const baseline = isStanding(exercise) ? measuredBaseline : null;
+  const target = exercise.target;
+  const exerciseRef = useRef(exercise); // onFrame(deps []) 클로저용
   exerciseRef.current = exercise;
-  const counterRef = useRef<RepCounter | null>(null);
-  counterRef.current ??= new RepCounter(exercise, baseline);
+  const counterRef = useRef<FrameCounter | null>(null);
+  counterRef.current ??= createCounter(exercise, baseline);
   // 새로고침하면 첫 렌더에는 저장된 종목이 아직 없어 기본 종목(스쿼트)으로 만들어진다
   useEffect(() => {
-    counterRef.current = new RepCounter(exercise, baseline);
+    counterRef.current = createCounter(exercise, baseline);
   }, [exercise, baseline]);
   const coachRef = useRef<Coach | null>(null);
   coachRef.current ??= new Coach(LIVE_COACH_CONFIG);
@@ -110,14 +112,16 @@ export function WorkoutView() {
   phaseRef.current = phase;
   const [restLeft, setRestLeft] = useState(0);
   const quality = reps > 0 ? Math.round((goodReps / reps) * 100) : 0;
-  const remaining = Math.max(0, SET_TARGET_REPS - reps);
+  const remaining = Math.max(0, target.count - reps);
   const countingDown = remaining > 0 && remaining <= COUNTDOWN_FROM;
 
-  const onFeatures = useCallback((features: PoseFeatures, tMs: number) => {
+  const onFrame = useCallback((frame: PoseFrame) => {
     if (phaseRef.current !== "exercising") return; // 휴식 중엔 판정 안 함
-    const rep = counterRef.current!.update(features, tMs);
+    const rep = counterRef.current!.update(frame);
     if (!rep) return;
+    const tMs = frame.timestampMs;
     const exercise = exerciseRef.current;
+    const holding = exercise.target.unit === "초";
     const events = judgeRep(rep, exercise, {
       graceReps: LIVE_GRACE_REPS,
     });
@@ -140,7 +144,7 @@ export function WorkoutView() {
     }
 
     // 막판 카운트다운(남은 1~5회): 교정·동기부여보다 우선 — 코치가 세어준다
-    const remaining = SET_TARGET_REPS - rep.repIndex;
+    const remaining = exercise.target.count - rep.repIndex;
     if (remaining >= 1 && remaining <= COUNTDOWN_FROM) {
       const line = countdownLine(coachIdRef.current, remaining);
       if (line) {
@@ -159,7 +163,11 @@ export function WorkoutView() {
     }
 
     // 멘트: 결함/칭찬 우선 (core Coach 쿨다운·우선순위·침묵)
-    const { clipKey } = coachRef.current!.decide(events, tMs);
+    // 버티는 운동은 1초마다 판정하므로, 잘하고 있을 때는 칭찬 대신 가끔 격려만 한다
+    const { clipKey } = coachRef.current!.decide(
+      holding ? events.filter((e) => e.type !== "good_rep") : events,
+      tMs,
+    );
     let spoke = false;
     if (clipKey) {
       const line = pickLine(
@@ -190,7 +198,7 @@ export function WorkoutView() {
     } else {
       quietStreakRef.current += 1;
       // 절반 지점 격려 (막판 1~5회는 위 카운트다운이 가져감)
-      const milestone = rep.repIndex === Math.floor(SET_TARGET_REPS / 2);
+      const milestone = rep.repIndex === Math.floor(exercise.target.count / 2);
       const quiet = quietStreakRef.current >= QUIET_REPS_FOR_MOTIVATION;
       if (
         (milestone || quiet) &&
@@ -223,10 +231,7 @@ export function WorkoutView() {
   // 화면 떠날 때 남은 재생(mp3·음성) 중단
   useEffect(() => stopClip, []);
 
-  const { videoRef, canvasRef, status } = useCameraPose({
-    exercise,
-    onFeatures,
-  });
+  const { videoRef, canvasRef, status } = useCameraPose({ onFrame });
 
   // 세트 시작 이름 호명 — 카메라 준비되면 1회. 비-실시간이라 런타임 TTS 허용(§6.1)
   useEffect(() => {
@@ -252,7 +257,7 @@ export function WorkoutView() {
   // 다음 세트 시작 — 상태·엔진 리셋 후 다시 운동 (자동 진행)
   const startNextSet = useCallback(() => {
     nextSet();
-    counterRef.current = new RepCounter(exercise, baseline);
+    counterRef.current = createCounter(exercise, baseline);
     coachRef.current = new Coach(LIVE_COACH_CONFIG);
     faultCountsRef.current = {};
     startMsRef.current = performance.now();
@@ -282,7 +287,7 @@ export function WorkoutView() {
         faults: exercise.faults,
         reps,
         goodReps,
-        targetReps: SET_TARGET_REPS,
+        target,
         faultCounts: faultCountsRef.current,
         durationMs: performance.now() - startMsRef.current,
       }),
@@ -297,6 +302,7 @@ export function WorkoutView() {
     }, SET_END_DELAY_MS);
   }, [
     exercise,
+    target,
     reps,
     goodReps,
     quality,
@@ -322,19 +328,19 @@ export function WorkoutView() {
           faults: exercise.faults,
           reps,
           goodReps,
-          targetReps: SET_TARGET_REPS,
+          target,
           faultCounts: faultCountsRef.current,
           durationMs: performance.now() - startMsRef.current,
         }),
       );
     }
     router.push(ROUTES.SUMMARY);
-  }, [exercise, reps, goodReps, quality, setResult, router]);
+  }, [exercise, target, reps, goodReps, quality, setResult, router]);
 
   // 목표 횟수를 채우면 자동으로 세트 완료
   useEffect(() => {
-    if (reps >= SET_TARGET_REPS) completeSet();
-  }, [reps, completeSet]);
+    if (reps >= target.count) completeSet();
+  }, [reps, target.count, completeSet]);
 
   // 휴식 카운트다운 → 0이면 다음 세트 자동 시작
   useEffect(() => {
@@ -420,12 +426,14 @@ export function WorkoutView() {
               <div className="text-dark-ink mt-1 text-5xl font-extrabold">
                 {reps}
                 <span className="text-dark-ink-muted ml-1 text-xl font-medium">
-                  / {SET_TARGET_REPS}
+                  / {target.count}
+                  {target.unit === "초" && "초"}
                 </span>
               </div>
               {countingDown && (
                 <div className="text-brand-300 text-base font-bold">
-                  {remaining}개 남았어요!
+                  {remaining}
+                  {target.unit === "초" ? "초" : "개"} 남았어요!
                 </div>
               )}
             </div>
